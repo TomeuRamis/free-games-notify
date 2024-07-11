@@ -1,8 +1,14 @@
 import operator
 from datetime import datetime
 
+import firebase_admin
+from firebase_admin import credentials
+
 from epicstore_api import EpicGamesStoreAPI
 
+cred = credentials.Certificate("path/to/serviceAccountKey.json")
+firebase_admin.initialize_app(cred)
+#https://console.firebase.google.com/u/0/project/main-design-374917/firestore/databases/-default-/data/~2FGames~2F6qn7JMLMpdbcak6fom2w?hl=es-419
 
 def main() -> None:
     """Fetches current free games from the store."""
