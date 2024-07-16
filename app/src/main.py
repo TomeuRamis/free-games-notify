@@ -1,14 +1,12 @@
+import os
+import json
+
 import operator
 from datetime import datetime
 
-import firebase_admin
-from firebase_admin import credentials
-
 from epicstore_api import EpicGamesStoreAPI
 
-cred = credentials.Certificate("path/to/serviceAccountKey.json")
-firebase_admin.initialize_app(cred)
-#https://console.firebase.google.com/u/0/project/main-design-374917/firestore/databases/-default-/data/~2FGames~2F6qn7JMLMpdbcak6fom2w?hl=es-419
+OUTPUT_JSON = 'output/free.json'
 
 def main() -> None:
     """Fetches current free games from the store."""
@@ -20,6 +18,8 @@ def main() -> None:
         filter(lambda g: g.get('promotions'), free_games),
         key=operator.itemgetter('title'),
     )
+
+    output = list()
 
     for game in free_games:
         game_title = game['title']
@@ -52,9 +52,9 @@ def main() -> None:
             # Remove the last "Z" character so Python's datetime can parse it.
             start_date = datetime.fromisoformat(start_date_iso)
             end_date = datetime.fromisoformat(end_date_iso)
-            print(
-                f'* {game_title} ({game_price}) is FREE now, until {end_date} --> {game_url}',
-            )
+
+            output.append(f'* {game_title} ({game_price}) is FREE now, until {end_date} --> {game_url}')
+
         elif not game_promotions and upcoming_promotions:
             # Promotion is not active yet, but will be active soon.
             promotion_data = upcoming_promotions[0]['promotionalOffers'][0]
@@ -65,9 +65,8 @@ def main() -> None:
             # Remove the last "Z" character so Python's datetime can parse it.
             start_date = datetime.fromisoformat(start_date_iso)
             end_date = datetime.fromisoformat(end_date_iso)
-            print(
-                f'* {game_title} ({game_price}) will be free from {start_date} to {end_date} UTC --> {game_url}',
-            )
+            output.append(f'* {game_title} ({game_price}) will be free from {start_date} to {end_date} UTC --> {game_url}')
+
         elif game_promotions:
             # Promotion is active.
             promotion_data = game_promotions[0]['promotionalOffers'][0]
@@ -78,12 +77,13 @@ def main() -> None:
             # Remove the last "Z" character so Python's datetime can parse it.
             start_date = datetime.fromisoformat(start_date_iso)
             end_date = datetime.fromisoformat(end_date_iso)
-            print(
-                f'* {game_title} is in promotion ({game_price} -> {game_price_promo}) from {start_date} to {end_date} UTC --> {game_url}',
-            )
+            output.append(f'* {game_title} is in promotion ({game_price} -> {game_price_promo}) from {start_date} to {end_date} UTC --> {game_url}')
         else:
-            print(f'* {game_title} is always free --> {game_url}')
-
+            output.append(f'* {game_title} is always free --> {game_url}')
+    
+    os.makedirs(os.path.dirname(OUTPUT_JSON), exist_ok=True)
+    with open(OUTPUT_JSON, 'w') as f:
+        json.dump(output, f)
 
 if __name__ == '__main__':
     main()
