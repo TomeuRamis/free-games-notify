@@ -1,0 +1,9 @@
+services:
+  bot:
+    build: .
+    # command: pyhton3 /fgn/app/src/main.py
+    command: sleep 3000000
+    volumes:
+      - ./:/fgn
+    environment:
+      - .env

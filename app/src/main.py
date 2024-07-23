@@ -2,11 +2,13 @@ import os
 import json
 
 import operator
+import telebot
+
 from datetime import datetime
 
 from epicstore_api import EpicGamesStoreAPI
 
-OUTPUT_JSON = 'output/free.json'
+OUTPUT_JSON = os.environ.get('CHATID_FILE')
 
 def main() -> None:
     """Fetches current free games from the store."""
@@ -84,6 +86,18 @@ def main() -> None:
     os.makedirs(os.path.dirname(OUTPUT_JSON), exist_ok=True)
     with open(OUTPUT_JSON, 'w') as f:
         json.dump(output, f)
+
+    BOT_TOKEN = os.environ.get('TELEGRAM_BOT_API_KEY')
+    OUTPUT_JSON = os.environ.get('CHATID_FILE')
+
+    bot = telebot.TeleBot(BOT_TOKEN)
+    chat_IDs = [123456789]
+    with open(OUTPUT_JSON, 'r') as f:
+        chat_IDs = json.load(f)
+    
+    for chat in chat_IDs:
+        bot.send_message(chat, "Hola")
+    
 
 if __name__ == '__main__':
     main()
