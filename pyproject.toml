@@ -1,0 +1,11 @@
+[project]
+name = "free-games-notify"
+version = "0.1.0"
+description = "Simple app to notify free games on the Epic Store"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "epicstore-api>=0.2.0",
+    "fastapi>=0.124.0",
+    "telebot>=0.0.5",
+]
