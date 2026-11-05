@@ -39,7 +39,7 @@ data/                # games.json, chats.json  (git-ignored)
 
 Replace the old `request_games.py`, `bot.py` and the 20-field DTO in `src/dto/` once the new modules work. No import-time side effects anywhere; everything runs from `main()`.
 
-Run with `uv run python -m src.main` or `cd src && uv run python main.py` (pick one, document it in README/CLAUDE.md).
+Run with `uv run free-games-notify` (`[project.scripts]` → `main:main`, flat modules installed via setuptools `py-modules`; `uv run python src/main.py` also works). `python -m src.main` was rejected: it would require rewriting the flat imports.
 
 ## Design
 
@@ -85,7 +85,7 @@ Save the game after sending so a crash does not lose the notification. Use `logg
 
 ## Progress
 
-Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`; 20 tests passing. Docker image not built/verified (daemon was not running). Not done: `.env.example` (creation was blocked by permission settings; add manually with `TELEGRAM_BOT_API_KEY=` and `DATA_DIR=data`). Not run against the real Telegram API (no token used).
+Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`; 20 tests passing. **Packaging done:** `free-games-notify` console script (`[project.scripts]` + setuptools build-system); `DATA_DIR` default is now `<repo>/data` (absolute, cwd-independent); Docker still runs `main.py` directly (`--no-install-project`). Docker image not built/verified (daemon was not running). Not done: `.env.example` (creation was blocked by permission settings; add manually with `TELEGRAM_BOT_API_KEY=` and `DATA_DIR=data`). Not run against the real Telegram API (no token used).
 
 ## Steps
 

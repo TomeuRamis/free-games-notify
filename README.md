@@ -28,17 +28,23 @@ data/                # games.json, chats.json (git-ignored)
 | Variable               | Description                                  |
 | ---------------------- | -------------------------------------------- |
 | `TELEGRAM_BOT_API_KEY` | Telegram bot token (from @BotFather)         |
-| `DATA_DIR`             | Directory for JSON data files (default `data`) |
+| `DATA_DIR`             | Directory for JSON data files (default `<repo>/data`, independent of the working directory) |
 
 Put them in a git-ignored `.env` file.
 
 ## Running
 
 ```bash
-uv sync
-cd src && uv run python main.py   # run the check
+uv sync                           # also installs the `free-games-notify` command (editable)
+uv run free-games-notify          # run the check (from the repo)
 uv run pytest                     # tests
 ```
+
+`uv run python src/main.py` also works. From another directory use
+`uv run --project /path/to/free-games-notify free-games-notify`, call
+`/path/to/free-games-notify/.venv/Scripts/free-games-notify` (`.venv/bin/` on Linux/macOS) directly, or run
+`uv tool install --editable .` once to get a global command. Keep the install editable: `.env` and the default
+`data/` are located relative to the repo.
 
 ## Docker
 
