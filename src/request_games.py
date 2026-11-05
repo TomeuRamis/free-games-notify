@@ -5,18 +5,43 @@ import operator
 from typing import List
 import telebot
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from epicstore_api import EpicGamesStoreAPI
+
+from dto.epicgamestore_dto import EpicGamesStore_dto
+
+
+def request_free_games() -> List[EpicGamesStore_dto]:
+    """Fetches current free games from the store."""
+    api = EpicGamesStoreAPI()
+
+    free_games = api.get_free_games()["data"]["Catalog"]["searchStore"]["elements"]
+    return_list: List[EpicGamesStore_dto] = []
+    for game in free_games:
+        return_list.append(EpicGamesStore_dto(**game))
+
+    return return_list
+
+
+def list_currently_free_games() -> List[EpicGamesStore_dto]:
+    fg = request_free_games()
+    return_list: List[EpicGamesStore_dto] = []
+    for g in fg:
+        # if g.viewableDate and g.viewableDate <= datetime.now(tz=timezone.utc):
+        return_list.append(g)
+    return return_list
+
+
+for g in list_currently_free_games():
+    print(f"{g}\n")
 
 
 def request_games() -> List[str]:
     OUTPUT_JSON = os.environ.get("CHATID_FILE", "")
     BOT_TOKEN = os.environ.get("TELEGRAM_BOT_API_KEY", "")
 
-    """Fetches current free games from the store."""
-    api = EpicGamesStoreAPI()
-    free_games = api.get_free_games()["data"]["Catalog"]["searchStore"]["elements"]
+    free_games = request_free_games()
 
     # Few odd items do not seems game and don't have the promotion attribute, so let's check it !
     free_games = sorted(
@@ -107,5 +132,4 @@ def request_games() -> List[str]:
     return output
 
 
-if __name__ == "__main__":
-    main()
+request_games()
