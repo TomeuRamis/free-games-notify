@@ -5,7 +5,7 @@ Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled
 ## Commands
 
 - Install: `uv sync`
-- Run: `cd src && uv run python main.py` (imports are flat, e.g. `from storage import ...`)
+- Run: `uv run python src/main.py` (imports are flat, e.g. `from storage import ...`)
 - Tests: `uv run pytest` (`pythonpath = src` is set in `pyproject.toml`)
 
 ## Layout
