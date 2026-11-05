@@ -1,0 +1,258 @@
+[
+  {
+    "id": "a9748abde1c94b66aae5250bb9fc5503",
+    "namespace": "7e508f543b05465abe3a935960eb70ac",
+    "title": "Idle Champions of the Forgotten Realms",
+    "productSlug": "idle-champions-of-the-forgotten-realms",
+    "urlSlug": "banegeneralaudience",
+    "offerMappings": [
+      {
+        "pageSlug": "idle-champions-of-the-forgotten-realms",
+        "pageType": "productHome"
+      }
+    ],
+    "price": {
+      "totalPrice": {
+        "discountPrice": 0,
+        "originalPrice": 0,
+        "fmtPrice": {
+          "originalPrice": "0",
+          "discountPrice": "0",
+          "intermediatePrice": "0"
+        }
+      },
+      "lineOffers": [
+        {
+          "appliedRules": []
+        }
+      ]
+    },
+    "promotions": {
+      "promotionalOffers": [],
+      "upcomingPromotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-11-05T16:00:00.000Z",
+              "endDate": "2026-11-12T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "1f723b00df58467998c4984ca39915ad",
+    "namespace": "a567c32599bf4d4fb609e424f3691b39",
+    "title": "Them's Fightin' Herds",
+    "productSlug": "thems-fightin-herds/home",
+    "urlSlug": "thems-fightin-herds",
+    "offerMappings": [
+      {
+        "pageSlug": "thems-fightin-herds",
+        "pageType": "productHome"
+      }
+    ],
+    "price": {
+      "totalPrice": {
+        "discountPrice": 1999,
+        "originalPrice": 1999,
+        "fmtPrice": {
+          "originalPrice": "$19.99",
+          "discountPrice": "$19.99",
+          "intermediatePrice": "$19.99"
+        }
+      },
+      "lineOffers": [
+        {
+          "appliedRules": []
+        }
+      ]
+    },
+    "promotions": null
+  },
+  {
+    "id": "944b5b5d646d46bc92bc33edfe983d26",
+    "namespace": "ca3a9d16d131478c97fd56c138a6511a",
+    "title": "LISA: The Definitive Edition",
+    "productSlug": "lisa-the-definitive-edition",
+    "urlSlug": "lisa-the-definitive-edition",
+    "offerMappings": [
+      {
+        "pageSlug": "lisa-the-definitive-edition",
+        "pageType": "productHome"
+      }
+    ],
+    "price": {
+      "totalPrice": {
+        "discountPrice": 1499,
+        "originalPrice": 2499,
+        "fmtPrice": {
+          "originalPrice": "$24.99",
+          "discountPrice": "$14.99",
+          "intermediatePrice": "$14.99"
+        }
+      },
+      "lineOffers": [
+        {
+          "appliedRules": [
+            {
+              "id": "b777a3d13b4b47f49d477d4961b48adc",
+              "endDate": "2026-11-10T06:59:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "promotions": {
+      "promotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-11-01T06:00:00.000Z",
+              "endDate": "2026-11-10T06:59:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 60
+              }
+            }
+          ]
+        }
+      ],
+      "upcomingPromotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-12-10T16:00:00.000Z",
+              "endDate": "2027-01-07T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 55
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "4e469c7d8bbf49bcabc2c07127d3d946",
+    "namespace": "489af623d8284d518502f8ee9d33b828",
+    "title": "Sorry We're Closed",
+    "productSlug": null,
+    "urlSlug": "f2dae10b3c45425ba1e91b4604262283",
+    "offerMappings": [
+      {
+        "pageSlug": "sorry-were-closed-724c86",
+        "pageType": "productHome"
+      }
+    ],
+    "price": {
+      "totalPrice": {
+        "discountPrice": 0,
+        "originalPrice": 2499,
+        "fmtPrice": {
+          "originalPrice": "$24.99",
+          "discountPrice": "0",
+          "intermediatePrice": "0"
+        }
+      },
+      "lineOffers": [
+        {
+          "appliedRules": [
+            {
+              "id": "d069d1bf9bae4af990a677ec9f6210b9",
+              "endDate": "2026-11-05T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "promotions": {
+      "promotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-10-29T15:00:00.000Z",
+              "endDate": "2026-11-05T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 0
+              }
+            }
+          ]
+        }
+      ],
+      "upcomingPromotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-12-10T16:00:00.000Z",
+              "endDate": "2027-01-07T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 70
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "3be0a0d8479946d78f60d90c9442a0b4",
+    "namespace": "27e33143fc9e4de8bbf76782292933d4",
+    "title": "Flotsam",
+    "productSlug": null,
+    "urlSlug": "7ca01ab906ad4eff92d4ed1efa5fbfcb",
+    "offerMappings": [
+      {
+        "pageSlug": "flotsam-266287",
+        "pageType": "productHome"
+      }
+    ],
+    "price": {
+      "totalPrice": {
+        "discountPrice": 2499,
+        "originalPrice": 2499,
+        "fmtPrice": {
+          "originalPrice": "$24.99",
+          "discountPrice": "$24.99",
+          "intermediatePrice": "$24.99"
+        }
+      },
+      "lineOffers": [
+        {
+          "appliedRules": []
+        }
+      ]
+    },
+    "promotions": {
+      "promotionalOffers": [],
+      "upcomingPromotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-11-05T16:00:00.000Z",
+              "endDate": "2026-11-12T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]
