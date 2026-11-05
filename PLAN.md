@@ -21,6 +21,7 @@ A cron-style Python script (run once per day) that:
 - **Secrets:** `TELEGRAM_BOT_API_KEY` (and any chat IDs) come from environment variables / `.env` only. Never read, edit or commit `.env`, `.venv/` or `SDK/`. The `SDK/` Firebase folder is abandoned; ignore it.
 - **Dependencies:** add what is needed, prefer existing libraries over hand-rolled code, avoid extra packages. Expected: `python-dotenv`, `pytest` (dev). Keep `epicstore-api` and `telebot` (pyTelegramBotAPI). Remove `fastapi`.
 - **Old data:** `output/chatid.json` and `output/free.json` were test files. Ignore/delete them; do not migrate.
+- **Testing:** after completing a requirement, write a small test suite for that requirement.
 
 ## Target layout
 

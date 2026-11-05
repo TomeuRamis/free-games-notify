@@ -24,3 +24,8 @@ Small Python 3.13 project (managed with `uv`) that fetches this week's free Epic
 - The goal is typed DTOs for the Epic API instead of raw dicts. `request_games()` still uses dict access on the DTOs and is currently broken; finish the migration rather than reverting it.
 - `request_games.py` and `bot.py` have import-time side effects; avoid adding more, and prefer `if __name__ == "__main__":` guards when touching them.
 - Keep `output/chatid.json` (chat IDs) separate from generated messages.
+
+## Development
+
+- The `./PLAN.md` file has the current plan for the implementation of this project.
+- After completing a task, update the PLAN.md file to keep trak.
