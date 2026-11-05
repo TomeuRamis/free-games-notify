@@ -48,3 +48,12 @@ def test_chats_deduplicated_and_persisted(tmp_path):
     s.add_chat(-100)
     s.add_chat(5)
     assert JsonStorage(tmp_path).list_chats() == [-100, 5]
+
+
+def test_add_chat_reports_new_and_remove_chat(tmp_path):
+    s = JsonStorage(tmp_path)
+    assert s.add_chat(1) is True
+    assert s.add_chat(1) is False
+    s.remove_chat(1)
+    s.remove_chat(1)
+    assert s.list_chats() == []

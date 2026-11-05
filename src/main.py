@@ -17,13 +17,22 @@ def format_message(game: FreeGame) -> str:
     )
 
 
-def run_check(storage: Storage, client: TelegramClient, games: list[FreeGame]) -> None:
-    client.collect_chats()
+def run_check(
+    storage: Storage,
+    client: TelegramClient,
+    games: list[FreeGame],
+    new_chats: list[int] = (),
+) -> None:
+    """Greet new chats with all current games; announce unseen games to the rest."""
+    for chat_id in new_chats:
+        for game in games:
+            client.send(chat_id, format_message(game))
     for game in games:
         if storage.has_game(game.id, game.start):
             continue
         log.info("New free game: %s", game.title)
-        client.send_to_all(format_message(game))
+        # New chats already got it above.
+        client.send_to_all(format_message(game), exclude=new_chats)
         storage.save_game(game)
 
 
@@ -31,7 +40,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     storage = JsonStorage(DATA_DIR)
     client = TelegramClient(TELEGRAM_BOT_API_KEY, storage)
-    run_check(storage, client, fetch_free_games())
+    # Fetch first: if Epic fails, pending Telegram updates stay unacknowledged.
+    games = fetch_free_games()
+    run_check(storage, client, games, client.collect_chats())
 
 
 if __name__ == "__main__":

@@ -1,12 +1,13 @@
 # free-games-notify
 
-A one-shot Python script that checks the Epic Games Store for games that are **free right now** (active temporary promotion with price 0) and announces each new one to every Telegram chat the bot is in. Schedule it externally (cron / Task Scheduler) once a day.
+A one-shot Python script that checks the Epic Games Store for games that are **free right now** (active temporary promotion with price 0) and announces each new one to every Telegram chat the bot is in. Any chat that writes to the bot (or any group the bot is added to) is registered and receives the currently free games on the next run. Schedule it externally (cron / Task Scheduler) every 6 or 24 hours.
 
 ## How it works
 
 1. `epic.py` calls the Epic API ([`epicstore-api`](https://pypi.org/project/epicstore-api/)) and keeps games with an active promotion that sets the price to 0. Upcoming promotions and always-free games are ignored.
-2. `telegram_bot.py` records chats from pending Telegram updates (bot added to a group, `/start`).
-3. Games not yet stored (same id + promotion start) are sent to all chats and saved in `data/games.json`.
+2. `telegram_bot.py` reads pending Telegram updates: **any message** or being added to a (private) group registers the chat in `data/chats.json`; being removed unregisters it.
+3. A chat registered in this run receives all currently free games.
+4. Games not yet stored (same id + promotion start) are sent to all other chats and saved in `data/games.json`.
 
 ## Layout
 
@@ -39,7 +40,17 @@ cd src && uv run python main.py   # run the check
 uv run pytest                     # tests
 ```
 
+## Docker
+
+```bash
+docker compose build
+docker compose run --rm bot   # one run; schedule this with host cron
+```
+
+Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-notify && docker compose run --rm bot`. Reads `TELEGRAM_BOT_API_KEY` from `.env`; data persists in `./data` (mounted at `/data`).
+
 ## Notes
 
-- Telegram keeps unread updates for 24 h, so a group added right after a run may be missed if the next run is more than a day later.
-- Docker files are outdated (see PLAN.md, future work).
+- Telegram keeps unread updates for 24 h: run at least once a day, or chats that wrote/added the bot in between may be missed.
+- To let the bot see all messages in a group (not just commands), disable privacy mode in @BotFather (`/setprivacy`). Being added to a group registers it regardless.
+- Add the bot to a group via the group's "Add member" menu; it must be allowed to join groups (`/setjoingroups`).

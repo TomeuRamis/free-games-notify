@@ -1,9 +1,11 @@
 services:
   bot:
     build: .
-    # command: pyhton3 /fgn/app/src/main.py
-    command: sleep 3000000
-    volumes:
-      - ./:/fgn
+    # One-shot: run it from the host's cron, e.g.
+    #   0 */6 * * * cd /path/to/free-games-notify && docker compose run --rm bot
+    restart: "no"
+    env_file: .env
     environment:
-      - .env
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data

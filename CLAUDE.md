@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Small Python 3.13 project (managed with `uv`): a one-shot script that fetches free Epic Games Store games (active 100% promotions) and notifies Telegram chats. See README.md and PLAN.md.
+Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled every 6/24 h, Docker-ready) that fetches free Epic Games Store games (active 100% promotions) and notifies all registered Telegram chats; any message registers a chat, which gets the current free games in that run. See README.md and PLAN.md.
 
 ## Commands
 

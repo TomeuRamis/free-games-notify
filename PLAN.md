@@ -13,7 +13,7 @@ A cron-style Python script (run once per day) that:
 
 ## Requirements (decided)
 
-- **Runtime:** one-shot script, scheduled externally (cron / Task Scheduler / container later). No long-running process, no scheduler library, **no FastAPI** (remove the dependency and `src/main.py`'s placeholder).
+- **Runtime:** one-shot script, scheduled externally every 6 or 24 h (host cron running `docker compose run --rm bot`). Not a long-running process. No scheduler library, **no FastAPI** (remove the dependency and `src/main.py`'s placeholder).
 - **What counts as free:** only games with an *active* promotion where `price.totalPrice.discountPrice == 0` (and `originalPrice > 0`). Always-free / free-to-play games and entries without `promotions` are ignored.
 - **Upcoming promotions:** ignored (not announced, not stored). Announce only when the promotion is live.
 - **Language/format:** English only, text only (no images).
@@ -85,7 +85,7 @@ Save the game after sending so a crash does not lose the notification. Use `logg
 
 ## Progress
 
-Steps 1–6 done (14 tests passing). Not done: `.env.example` (creation was blocked by permission settings; add manually with `TELEGRAM_BOT_API_KEY=` and `DATA_DIR=data`). Not run against the real Telegram API (no token used).
+Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`; 20 tests passing. Docker image not built/verified (daemon was not running). Not done: `.env.example` (creation was blocked by permission settings; add manually with `TELEGRAM_BOT_API_KEY=` and `DATA_DIR=data`). Not run against the real Telegram API (no token used).
 
 ## Steps
 
@@ -104,7 +104,6 @@ Steps 1–6 done (14 tests passing). Not done: `.env.example` (creation was bloc
 
 ## Future work (out of scope now)
 
-- Docker: fix the `Dockerfile` to use `uv`, replace the `sleep` in `docker-compose.yml`, and schedule the daily run.
 - SQLite implementation of `Storage`.
 - Configurable language/locale for messages and store URLs.
 - Game image/thumbnail in the Telegram message.

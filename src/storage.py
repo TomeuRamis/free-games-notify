@@ -11,7 +11,8 @@ class Storage(Protocol):
     def has_game(self, game_id: str, start: datetime) -> bool: ...
     def save_game(self, game: FreeGame) -> None: ...
     def list_chats(self) -> list[int]: ...
-    def add_chat(self, chat_id: int) -> None: ...
+    def add_chat(self, chat_id: int) -> bool: ...
+    def remove_chat(self, chat_id: int) -> None: ...
 
 
 class JsonStorage:
@@ -59,8 +60,17 @@ class JsonStorage:
     def list_chats(self) -> list[int]:
         return self._read(self.chats_file)
 
-    def add_chat(self, chat_id: int) -> None:
+    def add_chat(self, chat_id: int) -> bool:
+        """Register a chat. Returns True if it was not registered before."""
         chats = self.list_chats()
-        if chat_id not in chats:
-            chats.append(chat_id)
+        if chat_id in chats:
+            return False
+        chats.append(chat_id)
+        self._write(self.chats_file, chats)
+        return True
+
+    def remove_chat(self, chat_id: int) -> None:
+        chats = self.list_chats()
+        if chat_id in chats:
+            chats.remove(chat_id)
             self._write(self.chats_file, chats)
