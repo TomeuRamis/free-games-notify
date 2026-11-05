@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 from types import SimpleNamespace
 
 from main import format_message, run_check
@@ -12,8 +12,8 @@ GAME = FreeGame(
     title="Game",
     url="https://store.epicgames.com/en-US/p/game",
     original_price="$19.99",
-    start=datetime(2026, 1, 1, 15, tzinfo=timezone.utc),
-    end=datetime(2026, 1, 8, 15, tzinfo=timezone.utc),
+    start=datetime(2026, 1, 1, 15, tzinfo=UTC),
+    end=datetime(2026, 1, 8, 15, tzinfo=UTC),
 )
 
 
