@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from models import FreeGame
 from storage import JsonStorage
@@ -11,8 +11,8 @@ def make_game(start_day: int = 1) -> FreeGame:
         title="Game",
         url="https://store.epicgames.com/en-US/p/game",
         original_price="$19.99",
-        start=datetime(2026, 1, start_day, 15, tzinfo=timezone.utc),
-        end=datetime(2026, 1, start_day + 7, 15, tzinfo=timezone.utc),
+        start=datetime(2026, 1, start_day, 15, tzinfo=UTC),
+        end=datetime(2026, 1, start_day + 7, 15, tzinfo=UTC),
     )
 
 
