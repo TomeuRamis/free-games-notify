@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Sequence
 
 from config import DATA_DIR, TELEGRAM_BOT_API_KEY
 from epic import fetch_free_games
@@ -21,7 +22,7 @@ def run_check(
     storage: Storage,
     client: TelegramClient,
     games: list[FreeGame],
-    new_chats: list[int] = (),
+    new_chats: Sequence[int] = (),
 ) -> None:
     """Greet new chats with all current games; announce unseen games to the rest."""
     for chat_id in new_chats:

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from epicstore_api import EpicGamesStoreAPI
 
@@ -13,9 +13,11 @@ def _parse_date(value: str) -> datetime:
 
 def _slug(element: dict) -> str:
     mappings = element.get("offerMappings") or []
-    slug = (mappings[0].get("pageSlug") if mappings else None) or element.get(
-        "productSlug"
-    ) or element.get("urlSlug")
+    slug = (
+        (mappings[0].get("pageSlug") if mappings else None)
+        or element.get("productSlug")
+        or element.get("urlSlug")
+    )
     return (slug or "").removesuffix("/home")
 
 
@@ -23,7 +25,7 @@ def parse_free_games(
     elements: list[dict], now: datetime | None = None
 ) -> list[FreeGame]:
     """Keep elements with an active promotion that makes the price 0."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     games = []
     for el in elements:
         total = (el.get("price") or {}).get("totalPrice") or {}

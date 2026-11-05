@@ -1,5 +1,8 @@
-from datetime import datetime, timezone, UTC
+from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import cast
+
+import telebot
 
 from main import format_message, run_check
 from models import FreeGame
@@ -15,6 +18,10 @@ GAME = FreeGame(
     start=datetime(2026, 1, 1, 15, tzinfo=UTC),
     end=datetime(2026, 1, 8, 15, tzinfo=UTC),
 )
+
+
+def make_client(storage, bot) -> TelegramClient:
+    return TelegramClient("t", storage, cast(telebot.TeleBot, bot))
 
 
 class FakeBot:
@@ -71,7 +78,7 @@ def test_collect_chats_any_message_and_membership(tmp_path):
         ]
     )
     storage = JsonStorage(tmp_path)
-    client = TelegramClient("t", storage, bot)
+    client = make_client(storage, bot)
     assert client.collect_chats() == [-1, 7]
     assert storage.list_chats() == [-1, 7]
     assert bot.offsets[-1] == 13  # acknowledged
@@ -82,7 +89,7 @@ def test_bot_removed_unregisters_chat(tmp_path):
     storage = JsonStorage(tmp_path)
     storage.add_chat(-1)
     bot = FakeBot([member_update(1, -1, "left")])
-    TelegramClient("t", storage, bot).collect_chats()
+    make_client(storage, bot).collect_chats()
     assert storage.list_chats() == []
 
 
@@ -90,14 +97,14 @@ def test_known_chat_is_not_new(tmp_path):
     storage = JsonStorage(tmp_path)
     storage.add_chat(7)
     bot = FakeBot([message_update(1, 7)])
-    assert TelegramClient("t", storage, bot).collect_chats() == []
+    assert make_client(storage, bot).collect_chats() == []
 
 
 def test_group_migration_replaces_chat_id(tmp_path):
     storage = JsonStorage(tmp_path)
     storage.add_chat(-1)
     bot = FakeBot([message_update(1, -1, migrate_to=-100)])
-    TelegramClient("t", storage, bot).collect_chats()
+    make_client(storage, bot).collect_chats()
     assert storage.list_chats() == [-100]
 
 
@@ -105,7 +112,7 @@ def test_new_game_sent_once(tmp_path):
     storage = JsonStorage(tmp_path)
     storage.add_chat(1)
     bot = FakeBot()
-    client = TelegramClient("t", storage, bot)
+    client = make_client(storage, bot)
     run_check(storage, client, [GAME])
     run_check(storage, client, [GAME])
     assert len(bot.sent) == 1
@@ -118,7 +125,7 @@ def test_new_chat_gets_current_games_even_if_already_announced(tmp_path):
     storage.save_game(GAME)
     storage.add_chat(2)
     bot = FakeBot()
-    run_check(storage, TelegramClient("t", storage, bot), [GAME], new_chats=[2])
+    run_check(storage, make_client(storage, bot), [GAME], new_chats=[2])
     assert bot.sent == [(2, format_message(GAME))]
 
 
@@ -127,7 +134,7 @@ def test_new_chat_and_new_game_no_duplicate(tmp_path):
     storage.add_chat(1)
     storage.add_chat(2)
     bot = FakeBot()
-    run_check(storage, TelegramClient("t", storage, bot), [GAME], new_chats=[2])
+    run_check(storage, make_client(storage, bot), [GAME], new_chats=[2])
     assert sorted(c for c, _ in bot.sent) == [1, 2]
 
 
@@ -136,5 +143,5 @@ def test_failing_chat_does_not_stop_others(tmp_path):
     storage.add_chat(1)
     storage.add_chat(2)
     bot = FakeBot(fail_for=[1])
-    TelegramClient("t", storage, bot).send_to_all("hi")
+    make_client(storage, bot).send_to_all("hi")
     assert bot.sent == [(2, "hi")]

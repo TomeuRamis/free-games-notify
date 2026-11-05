@@ -1,13 +1,15 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from epic import parse_free_games
 
 ELEMENTS = json.loads(
-    (Path(__file__).parent / "fixtures" / "epic_sample.json").read_text(encoding="utf-8")
+    (Path(__file__).parent / "fixtures" / "epic_sample.json").read_text(
+        encoding="utf-8"
+    )
 )
-NOW = datetime(2026, 11, 5, 10, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 5, 10, tzinfo=UTC)
 
 
 def test_only_active_free_promotions_are_returned():
@@ -19,12 +21,12 @@ def test_game_fields():
     game = parse_free_games(ELEMENTS, now=NOW)[0]
     assert game.url == "https://store.epicgames.com/en-US/p/sorry-were-closed-724c86"
     assert game.original_price == "$24.99"
-    assert game.start == datetime(2026, 10, 29, 15, tzinfo=timezone.utc)
-    assert game.end == datetime(2026, 11, 5, 16, tzinfo=timezone.utc)
+    assert game.start == datetime(2026, 10, 29, 15, tzinfo=UTC)
+    assert game.end == datetime(2026, 11, 5, 16, tzinfo=UTC)
 
 
 def test_expired_promotion_is_ignored():
-    later = datetime(2026, 11, 6, tzinfo=timezone.utc)
+    later = datetime(2026, 11, 6, tzinfo=UTC)
     assert parse_free_games(ELEMENTS, now=later) == []
 
 

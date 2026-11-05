@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Sequence
 
 import telebot
 
@@ -10,7 +11,9 @@ ACTIVE_STATUSES = {"member", "administrator", "creator"}
 
 
 class TelegramClient:
-    def __init__(self, token: str, storage: Storage, bot: telebot.TeleBot | None = None):
+    def __init__(
+        self, token: str, storage: Storage, bot: telebot.TeleBot | None = None
+    ):
         self.bot = bot or telebot.TeleBot(token)
         self.storage = storage
         self.offset: int | None = None
@@ -61,7 +64,7 @@ class TelegramClient:
         except Exception:
             log.exception("Could not send message to chat %s", chat_id)
 
-    def send_to_all(self, text: str, exclude: list[int] = ()) -> None:
+    def send_to_all(self, text: str, exclude: Sequence[int] = ()) -> None:
         for chat_id in self.storage.list_chats():
             if chat_id not in exclude:
                 self.send(chat_id, text)
