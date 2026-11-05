@@ -6,6 +6,15 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "epicstore-api>=0.2.0",
-    "fastapi>=0.124.0",
+    "python-dotenv>=1.2.4",
     "telebot>=0.0.5",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
 ]

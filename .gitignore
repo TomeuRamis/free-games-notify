@@ -1,6 +1,9 @@
 # SDK de Firebase Admin
 SDK/
 
+# Runtime data (games, chat IDs)
+data/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

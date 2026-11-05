@@ -1,31 +1,30 @@
 # CLAUDE.md
 
-Small Python 3.13 project (managed with `uv`) that fetches this week's free Epic Games Store games and notifies Telegram subscribers. Unfinished; see README.md for status and known issues.
+Small Python 3.13 project (managed with `uv`): a one-shot script that fetches free Epic Games Store games (active 100% promotions) and notifies Telegram chats. See README.md and PLAN.md.
 
 ## Commands
 
 - Install: `uv sync`
-- Fetch games: `cd src && uv run python request_games.py` (imports use `from dto...`, so run from `src/`)
-- API: `uv run fastapi dev src/main.py`
-- No tests or linter configured yet.
+- Run: `cd src && uv run python main.py` (imports are flat, e.g. `from storage import ...`)
+- Tests: `uv run pytest` (`pythonpath = src` is set in `pyproject.toml`)
 
 ## Layout
 
-- `src/request_games.py` — Epic API call (`epicstore_api`), formatting, Telegram sending
-- `src/bot.py` — Telegram bot (`telebot`) that stores subscriber chat IDs
-- `src/main.py` — FastAPI placeholder
-- `src/dto/epicgamestore_dto.py` — dataclass DTOs for the Epic response
-- `output/` — JSON data files (chat IDs, sample output)
+- `src/config.py` — env vars via `python-dotenv`
+- `src/models.py` — `FreeGame` dataclass
+- `src/epic.py` — fetch + filter (`parse_free_games` is pure and tested)
+- `src/storage.py` — `Storage` Protocol + `JsonStorage` (`data/games.json`, `data/chats.json`)
+- `src/telegram_bot.py` — `TelegramClient`
+- `src/main.py` — entry point (`run_check`)
+- `tests/` — pytest, fixture in `tests/fixtures/`
 
 ## Conventions / gotchas
 
-- Env vars: `TELEGRAM_BOT_API_KEY`, `CHATID_FILE`. Load from `.env`.
-- Never read, edit or commit `.env`, `.venv/` or `SDK/` (Firebase credentials). `SDK/` is git-ignored.
-- The goal is typed DTOs for the Epic API instead of raw dicts. `request_games()` still uses dict access on the DTOs and is currently broken; finish the migration rather than reverting it.
-- `request_games.py` and `bot.py` have import-time side effects; avoid adding more, and prefer `if __name__ == "__main__":` guards when touching them.
-- Keep `output/chatid.json` (chat IDs) separate from generated messages.
+- Env vars: `TELEGRAM_BOT_API_KEY`, `DATA_DIR`. Load from `.env`.
+- Never read, edit or commit `.env`, `.venv/` or `SDK/`.
+- No import-time side effects; everything runs from `main()` under `if __name__ == "__main__":`.
+- Keep it small and simple; other code depends only on the `Storage` protocol.
 
 ## Development
 
-- The `./PLAN.md` file has the current plan for the implementation of this project.
-- After completing a task, update the PLAN.md file to keep trak.
+- `./PLAN.md` has the plan. After completing a task, update it to keep track.

@@ -83,6 +83,10 @@ for game in fetch_free_games():
 Save the game after sending so a crash does not lose the notification. Use `logging` rather than `print`. Message format example:
 `<title> is FREE on Epic Games Store until <end date UTC> (was <price>). <url>`
 
+## Progress
+
+Steps 1–6 done (14 tests passing). Not done: `.env.example` (creation was blocked by permission settings; add manually with `TELEGRAM_BOT_API_KEY=` and `DATA_DIR=data`). Not run against the real Telegram API (no token used).
+
 ## Steps
 
 1. Update `pyproject.toml` (`uv add python-dotenv`, `uv add --dev pytest`, `uv remove fastapi`); add `data/` to `.gitignore`; add `.env.example` with placeholder values only.
