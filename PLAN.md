@@ -1,0 +1,106 @@
+# PLAN.md — Project continuation & refactor
+
+Read this first. Keep the codebase **small and simple**: no over-engineering, no speculative abstractions beyond the ones listed here. One agent works at a time.
+
+## Goal
+
+A cron-style Python script (run once per day) that:
+
+1. Calls the Epic Games Store API.
+2. Collects games whose **temporary promotion** sets the price to 0 and is **active now**.
+3. Stores newly detected free games in a JSON file.
+4. Sends a Telegram message about each new free game to every chat (groups) the bot is in.
+
+## Requirements (decided)
+
+- **Runtime:** one-shot script, scheduled externally (cron / Task Scheduler / container later). No long-running process, no scheduler library, **no FastAPI** (remove the dependency and `src/main.py`'s placeholder).
+- **What counts as free:** only games with an *active* promotion where `price.totalPrice.discountPrice == 0` (and `originalPrice > 0`). Always-free / free-to-play games and entries without `promotions` are ignored.
+- **Upcoming promotions:** ignored (not announced, not stored). Announce only when the promotion is live.
+- **Language/format:** English only, text only (no images).
+- **Storage:** JSON files in `data/` (directory from the `DATA_DIR` env var, default `data/`). Access goes through a `Storage` abstraction so SQLite can replace it later without touching other code.
+- **Secrets:** `TELEGRAM_BOT_API_KEY` (and any chat IDs) come from environment variables / `.env` only. Never read, edit or commit `.env`, `.venv/` or `SDK/`. The `SDK/` Firebase folder is abandoned; ignore it.
+- **Dependencies:** add what is needed, prefer existing libraries over hand-rolled code, avoid extra packages. Expected: `python-dotenv`, `pytest` (dev). Keep `epicstore-api` and `telebot` (pyTelegramBotAPI). Remove `fastapi`.
+- **Old data:** `output/chatid.json` and `output/free.json` were test files. Ignore/delete them; do not migrate.
+
+## Target layout
+
+```
+src/
+├── config.py        # load_dotenv(); TELEGRAM_BOT_API_KEY, DATA_DIR
+├── models.py        # FreeGame dataclass
+├── epic.py          # fetch + parse + filter -> list[FreeGame]
+├── storage.py       # Storage Protocol + JsonStorage
+├── telegram_bot.py  # TelegramClient: collect chats, send_to_all(text)
+└── main.py          # entry point: run_check()  (guarded by __name__ == "__main__")
+tests/               # pytest: epic filter, new-game detection, JsonStorage
+data/                # games.json, chats.json  (git-ignored)
+```
+
+Replace the old `request_games.py`, `bot.py` and the 20-field DTO in `src/dto/` once the new modules work. No import-time side effects anywhere; everything runs from `main()`.
+
+Run with `uv run python -m src.main` or `cd src && uv run python main.py` (pick one, document it in README/CLAUDE.md).
+
+## Design
+
+### `FreeGame` (`models.py`)
+Small dataclass with only the fields we use: `id`, `namespace`, `title`, `url`, `original_price` (formatted string), `start` and `end` (timezone-aware `datetime`). Parse only these from the raw Epic dict (`seller` etc. are not needed). Dates in the API end in `Z`; use `datetime.fromisoformat` after replacing `Z` with `+00:00`.
+
+The store URL uses the `en-US` locale and the page slug (`offerMappings[0].pageSlug`, falling back to `productSlug` / `urlSlug`).
+
+### `epic.py`
+`fetch_free_games() -> list[FreeGame]`:
+- `EpicGamesStoreAPI().get_free_games()["data"]["Catalog"]["searchStore"]["elements"]`
+- Keep elements with `promotions` and a non-empty `promotions["promotionalOffers"]` whose `discountPercentage == 0` / `discountPrice == 0`.
+- Keep the filter as a separate pure function so it is testable with a sample dict.
+
+### `storage.py`
+```python
+class Storage(Protocol):
+    def has_game(self, game_id: str, start: datetime) -> bool: ...
+    def save_game(self, game: FreeGame) -> None: ...
+    def list_chats(self) -> list[int]: ...
+    def add_chat(self, chat_id: int) -> None: ...
+```
+`JsonStorage(data_dir)` implements it with `games.json` and `chats.json`, creating the directory/files on demand and writing atomically (write temp file, then replace). A game is "known" when the pair `(id, promotion start)` is stored, so the same game going free again later is announced again. A future `SqliteStorage` implements the same four methods; nothing else changes.
+
+### `telegram_bot.py`
+`TelegramClient(token, storage)`:
+- `collect_chats()`: calls `bot.get_updates()` once, and for `my_chat_member` updates (bot added to / removed from a group) and `/start` messages, calls `storage.add_chat`. Then acknowledges the updates. Runs at the start of every check, so no polling loop is needed.
+- `send_to_all(text)`: sends to every chat in storage; one failing chat (bot kicked, blocked) is logged and skipped, it must not stop the others.
+- Telegram bots cannot list the groups they are in; they must be recorded as above.
+
+### `main.py` flow
+```
+storage = JsonStorage(DATA_DIR)
+client  = TelegramClient(TOKEN, storage)
+client.collect_chats()
+for game in fetch_free_games():
+    if not storage.has_game(game.id, game.start):
+        client.send_to_all(format_message(game))
+        storage.save_game(game)
+```
+Save the game after sending so a crash does not lose the notification. Use `logging` rather than `print`. Message format example:
+`<title> is FREE on Epic Games Store until <end date UTC> (was <price>). <url>`
+
+## Steps
+
+1. Update `pyproject.toml` (`uv add python-dotenv`, `uv add --dev pytest`, `uv remove fastapi`); add `data/` to `.gitignore`; add `.env.example` with placeholder values only.
+2. Write `config.py`, `models.py`, `storage.py` (+ tests for `JsonStorage`).
+3. Write `epic.py`; check it against the live API and save one trimmed sample response as a test fixture (no secrets in it).
+4. Write `telegram_bot.py` and `main.py`.
+5. Delete the old `request_games.py`, `bot.py`, `src/dto/`, `output/` test files.
+6. Update `README.md` and `CLAUDE.md` (commands, layout, new conventions; remove stale known-issues).
+
+## Open points to confirm with the user before or during implementation
+
+- **Chat IDs vs. env vars:** the user said chat IDs should be private. The plan keeps them in `data/chats.json` (git-ignored, filled automatically). If the user prefers an env var such as `TELEGRAM_CHAT_IDS`, add it as an optional seed in `config.py`.
+    - Keep the `data/chats.json` file. 
+- **Update retention:** Telegram keeps unread updates for only 24 hours, so a daily run can miss a group added right after the previous run. Acceptable for now; revisit with a webhook or a longer-running bot if it becomes a problem.
+
+## Future work (out of scope now)
+
+- Docker: fix the `Dockerfile` to use `uv`, replace the `sleep` in `docker-compose.yml`, and schedule the daily run.
+- SQLite implementation of `Storage`.
+- Configurable language/locale for messages and store URLs.
+- Game image/thumbnail in the Telegram message.
+- Announcing upcoming promotions.
