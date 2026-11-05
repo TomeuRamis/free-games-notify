@@ -17,7 +17,7 @@ A cron-style Python script (run once per day) that:
 - **What counts as free:** only games with an *active* promotion where `price.totalPrice.discountPrice == 0` (and `originalPrice > 0`). Always-free / free-to-play games and entries without `promotions` are ignored.
 - **Upcoming promotions:** ignored (not announced, not stored). Announce only when the promotion is live.
 - **Language/format:** English only, text only (no images).
-- **Storage:** JSON files in `data/` (directory from the `DATA_DIR` env var, default `data/`). Access goes through a `Storage` abstraction so SQLite can replace it later without touching other code.
+- **Storage:** JSON files in `data/` (directory from the `DATA_DIR` env var, default `data/`). Access goes through a `Storage` abstraction so another backend (now planned: DynamoDB, see Roadmap) can replace it without touching other code.
 - **Secrets:** `TELEGRAM_BOT_API_KEY` (and any chat IDs) come from environment variables / `.env` only. Never read, edit or commit `.env`, `.venv/` or `SDK/`. The `SDK/` Firebase folder is abandoned; ignore it.
 - **Dependencies:** add what is needed, prefer existing libraries over hand-rolled code, avoid extra packages. Expected: `python-dotenv`, `pytest` (dev). Keep `epicstore-api` and `telebot` (pyTelegramBotAPI). Remove `fastapi`.
 - **Old data:** `output/chatid.json` and `output/free.json` were test files. Ignore/delete them; do not migrate.
@@ -102,9 +102,34 @@ Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / g
     - Keep the `data/chats.json` file. 
 - **Update retention:** Telegram keeps unread updates for only 24 hours, so a daily run can miss a group added right after the previous run. Acceptable for now; revisit with a webhook or a longer-running bot if it becomes a problem.
 
+## Roadmap: AWS deployment & more channels (decided, not started)
+
+Decisions from the deployment discussion. Do the steps in order: abstractions first (testable locally), AWS last.
+
+### Decisions
+
+- **Scheduler:** Amazon EventBridge Scheduler (`rate(6 hours)` or `cron(...)`) invoking a Lambda. Free at this scale.
+- **Storage: DynamoDB, not SQLite and not JSON in S3.** Lambda's disk is ephemeral, so `JsonStorage` cannot persist there. SQLite on S3 has the same problem (download/upload the whole file, last write wins). JSON in S3 would work for the cron alone, but a public subscribe page introduces concurrent writers, and S3 has no atomic partial update (a read-modify-write race silently drops subscribers). DynamoDB gives per-item writes, conditional writes (`attribute_not_exists`) for dedup and atomic updates, and its always-free tier covers this project. `JsonStorage` stays for local dev and tests.
+- **Channels:** Telegram (existing), email and RSS. A subscriber is `(channel, address, status, unsubscribe token)`, not just a chat id.
+    - **Email:** Amazon SES (~$0.10 per 1,000 emails; new accounts start in a sandbox and need a production-access request). Double opt-in and a one-click unsubscribe link are mandatory (spam filters, EU law).
+    - **RSS:** no per-subscriber data; regenerate `feed.xml` on every run and publish it as a static file in S3 (optionally behind CloudFront).
+- **Public subscribe page (later):** static page on S3/CloudFront + API Gateway (or Lambda Function URL) + Lambda writing to DynamoDB. Add rate limiting / CAPTCHA from the start.
+- **Cost guardrails:** do **not** put the Lambda in a VPC (a NAT gateway costs ~$32/month); set CloudWatch log retention (~14 days); create an AWS budget alert ($1–5).
+- **Secrets:** move `TELEGRAM_BOT_API_KEY` to SSM Parameter Store (SecureString) or Secrets Manager (optional for the first iteration).
+- **Infrastructure as code:** AWS SAM (function, schedule, table, IAM role in one template); CDK or Terraform are acceptable alternatives.
+- **Packaging:** Lambda container image (reuses the existing Docker setup), with a `handler(event, context)` that calls `run_check`.
+
+### Steps
+
+1. **Notifier abstraction:** a `Notifier` protocol (Telegram, email, RSS publisher) next to `Storage`; `run_check` fans out over channels.
+2. **Storage rework:** `Storage` moves from chats to subscribers (channel, address, status, token). Update `JsonStorage` and tests accordingly.
+3. **`DynamoStorage`** behind the same `Storage` protocol (table `subscribers`, partition key `channel#address`; games either in a `games` table or as one item with the last-seen ids). Test with moto or DynamoDB Local.
+4. **Email and RSS notifiers** (SES, static `feed.xml`).
+5. **Lambda handler + SAM template** (function, EventBridge schedule, DynamoDB table, S3 bucket for the feed, IAM, log retention, budget alert).
+6. **Public subscribe page** with confirm/unsubscribe endpoints.
+
 ## Future work (out of scope now)
 
-- SQLite implementation of `Storage`.
 - Configurable language/locale for messages and store URLs.
 - Game image/thumbnail in the Telegram message.
 - Announcing upcoming promotions.
