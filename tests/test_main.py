@@ -169,26 +169,19 @@ def test_403_removes_chat_but_other_errors_keep_it(tmp_path):
     assert storage.list_chats() == [2, 3]
 
 
-def test_check_config_ok(tmp_path):
-    assert check_config("token", str(tmp_path / "new")) == []
-    assert (tmp_path / "new").is_dir()
+def test_check_config_ok():
+    assert check_config("token", "dynamodb") == []
+    assert check_config("token", "json") == []
 
 
-def test_check_config_missing_token(tmp_path):
-    problems = check_config("", str(tmp_path))
-    assert len(problems) == 1 and "TELEGRAM_BOT_API_KEY" in problems[0]
+def test_check_config_reports_all_problems():
+    problems = check_config("", "sqlite")
+    assert len(problems) == 2
+    assert "TELEGRAM_BOT_API_KEY" in problems[0] and "STORAGE_BACKEND" in problems[1]
 
 
-def test_check_config_data_dir_not_creatable(tmp_path):
-    blocker = tmp_path / "file"
-    blocker.write_text("x")
-    problems = check_config("token", str(blocker / "data"))
-    assert len(problems) == 1 and "DATA_DIR" in problems[0]
-
-
-def test_main_exits_before_fetching_when_misconfigured(monkeypatch, tmp_path):
+def test_main_exits_before_fetching_when_misconfigured(monkeypatch):
     monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY", "")
-    monkeypatch.setattr(main_module, "DATA_DIR", str(tmp_path))
 
     def boom():
         raise AssertionError("Epic must not be called")
@@ -197,3 +190,20 @@ def test_main_exits_before_fetching_when_misconfigured(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as exc:
         main_module.main()
     assert exc.value.code == 1
+
+
+def test_main_exits_when_storage_check_fails(monkeypatch, tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY", "token")
+    monkeypatch.setattr(main_module, "STORAGE_BACKEND", "json")
+    monkeypatch.setattr(main_module, "DATA_DIR", str(blocker / "data"))
+    monkeypatch.setattr(main_module, "fetch_free_games", lambda: 1 / 0)
+    with pytest.raises(SystemExit) as exc:
+        main_module.main()
+    assert exc.value.code == 1
+
+
+def test_make_storage_selects_backend(tmp_path, monkeypatch):
+    monkeypatch.setattr(main_module, "DATA_DIR", str(tmp_path))
+    assert isinstance(main_module.make_storage("json"), JsonStorage)

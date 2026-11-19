@@ -1,12 +1,18 @@
 import logging
-import os
 from collections.abc import Sequence
-from pathlib import Path
 
-from config import DATA_DIR, TELEGRAM_BOT_API_KEY
+from config import (
+    AWS_REGION,
+    DATA_DIR,
+    DYNAMODB_ENDPOINT_URL,
+    DYNAMODB_TABLE,
+    STORAGE_BACKEND,
+    TELEGRAM_BOT_API_KEY,
+)
+from dynamo_storage import DynamoStorage
 from epic import fetch_free_games
 from models import FreeGame
-from storage import JsonStorage, Storage
+from storage import JsonStorage, Storage, StorageError
 from telegram_bot import TelegramClient
 
 log = logging.getLogger(__name__)
@@ -39,35 +45,47 @@ def run_check(
         storage.save_game(game)
 
 
-def check_config(token: str, data_dir: str) -> list[str]:
+BACKENDS = ("dynamodb", "json")
+
+
+def check_config(token: str, backend: str) -> list[str]:
     """Return a human-readable problem for each invalid setting (empty if all OK).
 
-    Checked up front so a misconfiguration fails before any message is sent;
-    otherwise an unwritable data dir would make every run re-announce games.
+    Checked up front so a misconfiguration fails before any message is sent.
+    Backend-specific problems are reported by `Storage.check()`.
     """
     problems = []
     if not token:
         problems.append(
             "TELEGRAM_BOT_API_KEY is not set (put it in .env or the environment)"
         )
-    path = Path(data_dir)
-    try:
-        path.mkdir(parents=True, exist_ok=True)
-    except OSError as e:
-        problems.append(f"DATA_DIR {data_dir!r} cannot be created: {e}")
-    else:
-        if not os.access(path, os.W_OK):
-            problems.append(f"DATA_DIR {data_dir!r} is not writable")
+    if backend not in BACKENDS:
+        problems.append(
+            f"STORAGE_BACKEND {backend!r} is invalid "
+            f"(use one of: {', '.join(BACKENDS)})"
+        )
     return problems
+
+
+def make_storage(backend: str) -> Storage:
+    """Build the storage selected by `STORAGE_BACKEND` from the config."""
+    if backend == "json":
+        return JsonStorage(DATA_DIR)
+    return DynamoStorage(DYNAMODB_TABLE, AWS_REGION, DYNAMODB_ENDPOINT_URL)
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    if problems := check_config(TELEGRAM_BOT_API_KEY, DATA_DIR):
+    if problems := check_config(TELEGRAM_BOT_API_KEY, STORAGE_BACKEND):
         for problem in problems:
             log.error("Configuration error: %s", problem)
         raise SystemExit(1)
-    storage = JsonStorage(DATA_DIR)
+    try:
+        storage = make_storage(STORAGE_BACKEND)
+        storage.check()
+    except StorageError as e:
+        log.error("Storage error: %s", e)
+        raise SystemExit(1) from e
     client = TelegramClient(TELEGRAM_BOT_API_KEY, storage)
     # Fetch first: if Epic fails, pending Telegram updates stay unacknowledged.
     games = fetch_free_games()
