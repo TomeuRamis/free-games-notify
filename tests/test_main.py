@@ -237,3 +237,8 @@ def test_make_storage_skips_table_creation_when_disabled(monkeypatch):
 
     monkeypatch.setattr(main_module, "ensure_table", boom)
     assert isinstance(main_module.make_storage("dynamodb"), DynamoStorage)
+
+
+def test_resolve_token_strips_whitespace(monkeypatch):
+    monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY", "123:abc\r\n")
+    assert main_module.resolve_token() == "123:abc"

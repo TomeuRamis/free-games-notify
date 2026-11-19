@@ -96,8 +96,10 @@ def resolve_token() -> str:
         ConfigError: if the SSM parameter is configured but cannot be read.
     """
     if TELEGRAM_BOT_API_KEY or not TELEGRAM_BOT_API_KEY_PARAM:
-        return TELEGRAM_BOT_API_KEY
-    return get_ssm_parameter(TELEGRAM_BOT_API_KEY_PARAM, AWS_REGION)
+        token = TELEGRAM_BOT_API_KEY
+    else:
+        token = get_ssm_parameter(TELEGRAM_BOT_API_KEY_PARAM, AWS_REGION)
+    return token.strip()  # e.g. a trailing "\r" from a CRLF .env breaks the bot
 
 
 def run() -> None:
