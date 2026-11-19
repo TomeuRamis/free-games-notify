@@ -128,3 +128,16 @@ aws budgets create-budget --account-id "$(aws sts get-caller-identity --query Ac
 
 - The bundle must stay under Lambda's 250 MB unzipped limit: `bundling.py` exports only runtime dependencies (`--no-default-groups`, otherwise the CDK libraries from the `infra` group end up in the zip) and fails at synth if the limit is exceeded.
 - If your `.env` has Windows line endings, a copied token may end in `\r`; the code strips whitespace from the token.
+
+### Automatic deployment (GitHub Actions)
+
+`.github/workflows/deploy.yml` deploys the stack on every push to `main` that touches `src/`, `infra/`, `pyproject.toml` or `uv.lock` (and can be started by hand from the Actions tab). It first runs the CI workflow (lint, format, types, tests) and only deploys if it passes; deployments never run in parallel. Pushes to other branches and pull requests only run CI.
+
+GitHub authenticates to AWS with OIDC, so **no AWS keys are stored**. One-time setup:
+
+1. Create the role (needs your AWS credentials; an account can have only one GitHub OIDC provider, if you already have one, remove `GithubProvider` from `GithubDeployStack` and use its ARN):
+   ```bash
+   cd infra && npx aws-cdk@2 deploy FreeGamesNotifyGithub -c github_repo=<owner>/<repo>
+   ```
+   The role can only be assumed by workflows of that repository running on `main`, and it can do nothing but assume the CDK bootstrap roles.
+2. In the repository settings (Settings > Secrets and variables > Actions) add the secret `AWS_ROLE_ARN` with the `RoleArn` output of that command. Optional repository variable `AWS_REGION` (default `eu-north-1`).

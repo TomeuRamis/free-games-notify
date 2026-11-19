@@ -1,7 +1,7 @@
 import aws_cdk as cdk
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk.assertions import Match, Template
-from stack import TOKEN_PARAMETER, FreeGamesStack
+from stack import TOKEN_PARAMETER, FreeGamesStack, GithubDeployStack
 
 
 def make_template() -> Template:
@@ -72,3 +72,47 @@ def test_no_create_table_permission():
     actions = str(policies)
     assert "dynamodb:CreateTable" not in actions
     assert "ssm:GetParameter" in actions
+
+
+def test_github_role_trusts_only_the_repo_and_branch():
+    app = cdk.App()
+    stack = GithubDeployStack(app, "Gh", repo="me/repo", branch="main")
+    template = Template.from_stack(stack)
+    template.resource_count_is("AWS::IAM::OIDCProvider", 1)
+    template.has_resource_properties(
+        "AWS::IAM::Role",
+        {
+            "AssumeRolePolicyDocument": {
+                "Statement": [
+                    Match.object_like(
+                        {
+                            "Action": "sts:AssumeRoleWithWebIdentity",
+                            "Condition": {
+                                "StringEquals": {
+                                    "token.actions.githubusercontent.com:aud": (
+                                        "sts.amazonaws.com"
+                                    ),
+                                    "token.actions.githubusercontent.com:sub": (
+                                        "repo:me/repo:ref:refs/heads/main"
+                                    ),
+                                }
+                            },
+                        }
+                    )
+                ]
+            }
+        },
+    )
+
+
+def test_github_role_can_only_assume_cdk_roles():
+    app = cdk.App()
+    template = Template.from_stack(GithubDeployStack(app, "Gh", repo="me/repo"))
+    policies = template.find_resources("AWS::IAM::Policy")
+    statements = [
+        s
+        for p in policies.values()
+        for s in p["Properties"]["PolicyDocument"]["Statement"]
+    ]
+    assert [s["Action"] for s in statements] == ["sts:AssumeRole"]
+    assert "role/cdk-*" in str(statements[0]["Resource"])
