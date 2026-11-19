@@ -89,11 +89,11 @@ Save the game after sending so a crash does not lose the notification. Use `logg
 
 Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`. **Packaging done:** `free-games-notify` console script; `DATA_DIR` default is `<repo>/data`. **CI done:** GitHub Actions (ruff, ruff format, pyright, pytest). **Pre-deployment hardening:** fail fast on invalid config (missing `TELEGRAM_BOT_API_KEY`, uncreatable/unwritable `DATA_DIR`) before any network call; chats answering 403 are unregistered; **DynamoDB storage done:** `DynamoStorage` (single table, `pk`/`sk`, atomic `add_chat` via conditional put) is the default, `JsonStorage` selectable with `STORAGE_BACKEND=json`; `Storage.check()` verifies the backend at startup; the table is created automatically if missing (`dynamo_setup.ensure_table`); `docker-compose.local.yml` runs the bot against DynamoDB Local (verified: DynamoDB healthy, table auto-created and reused on the next run; only the real Telegram call is untested); 45 tests passing (DynamoDB and SSM tested with `moto`). **AWS prep (step 1 of the AWS plan) done in code:** `handler.lambda_handler`, token from SSM (`TELEGRAM_BOT_API_KEY_PARAM`), `DYNAMODB_CREATE_TABLE` flag, `main.run()` shared by CLI and Lambda. Docs de-staled (`.env.example` exists, abandoned `SDK/` references removed).
 
-Not done / not verified: Docker image never built; never run against the real Telegram API or a real DynamoDB table; `.env.example` does not yet list the new variables.
+Verified: Docker image builds; local stack run with the real bot token against DynamoDB Local (table auto-created, free game stored); `lambda_handler` run end to end against DynamoDB Local; `cdk synth` with the real CDK CLI (Node 22 + `npx aws-cdk@2`) builds the zip bundle (39 MB unzipped) and a template with table, log group, role, function, schedule rule. Not done / not verified: nothing deployed to AWS yet (no AWS CLI/credentials set up); the SSM token path is only tested with moto; no chat has been registered yet in a real run (nobody wrote to the bot); `.env.example` does not yet list the new variables.
 
 ### Pre-deployment checklist (remaining)
 
-1. Run the local stack (`docker-compose.local.yml`) with a test bot and a private test group; then the same against real DynamoDB with AWS credentials in `.env`. Build the image and do a real run with a test bot and a private test group. Add the new env vars to `.env.example`.
+1. Write to the bot / add it to the private group and run the local stack again to see a message arrive; then deploy to a test AWS account (see README, "Deploying to AWS") and invoke the Lambda once by hand. Add the new env vars to `.env.example`.
 2. Don't mark a game as announced if every send failed (retry next run); log Epic API errors clearly and tolerate one malformed element.
 3. Failure alerting for the cron job (e.g. healthchecks.io ping); run every 6 h rather than 24 h because of Telegram's 24 h update retention.
 4. Pin the uv image version in the Dockerfile; consider building the image in CI.
@@ -131,8 +131,8 @@ Decisions from the deployment discussion. Do the steps in order: abstractions fi
 - **Public subscribe page (later):** static page on S3/CloudFront + API Gateway (or Lambda Function URL) + Lambda writing to DynamoDB. Add rate limiting / CAPTCHA from the start.
 - **Cost guardrails:** do **not** put the Lambda in a VPC (a NAT gateway costs ~$32/month); set CloudWatch log retention (~14 days); create an AWS budget alert ($1–5).
 - **Secrets:** move `TELEGRAM_BOT_API_KEY` to SSM Parameter Store (SecureString) or Secrets Manager (optional for the first iteration).
-- **Infrastructure as code:** AWS SAM (function, schedule, table, IAM role in one template); CDK or Terraform are acceptable alternatives.
-- **Packaging:** Lambda container image (reuses the existing Docker setup), with a `handler(event, context)` that calls `run_check`.
+- **Infrastructure as code:** ~~AWS SAM~~ decided: AWS CDK (Python) in `infra/`.
+- **Packaging:** ~~Lambda container image~~ decided: zip built with `uv` (no ECR cost); `handler.lambda_handler` calls `main.run`.
 
 ### Steps
 
@@ -140,7 +140,7 @@ Decisions from the deployment discussion. Do the steps in order: abstractions fi
 2. **Storage rework:** `Storage` moves from chats to subscribers (channel, address, status, token). Update `JsonStorage` and tests accordingly.
 3. ~~`DynamoStorage`~~ done (single table, see above); the subscriber model (channel, address, status, token) is still to do.
 4. **Email and RSS notifiers** (SES, static `feed.xml`).
-5. **Lambda handler + SAM template** (function, EventBridge schedule, DynamoDB table, S3 bucket for the feed, IAM, log retention, budget alert).
+5. ~~**Lambda handler + SAM template**~~ done as CDK stack (function, EventBridge schedule, DynamoDB table, S3 bucket for the feed, IAM, log retention, budget alert).
 6. **Public subscribe page** with confirm/unsubscribe endpoints.
 
 ## Future work (out of scope now)
