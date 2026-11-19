@@ -359,6 +359,7 @@ wheels = [
 name = "free-games-notify"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "infra"]
 dependencies = [
     { name = "boto3" },
     { name = "epicstore-api" },

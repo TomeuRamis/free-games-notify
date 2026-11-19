@@ -47,3 +47,7 @@ include = ["src", "tests", "infra"]
 extraPaths = ["src", "infra"]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
+
+[tool.uv]
+# Install the CDK libraries by default too (CI and `uv sync` run the infra tests).
+default-groups = ["dev", "infra"]
