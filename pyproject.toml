@@ -44,6 +44,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pyright]
 include = ["src", "tests", "infra"]
+exclude = ["**/cdk.out", "**/__pycache__"]  # cdk.out holds bundled dependencies
 extraPaths = ["src", "infra"]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"

@@ -16,6 +16,7 @@ from aws_cdk import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC = REPO_ROOT / "src"
+LAMBDA_MAX_UNZIPPED_BYTES = 250 * 1024 * 1024
 
 
 @jsii.implements(ILocalBundling)
@@ -31,8 +32,9 @@ class UvBundling:
             requirements = Path(tmp) / "requirements.txt"
             subprocess.run(
                 [
-                    "uv", "export", "--frozen", "--no-dev", "--no-hashes",
-                    "--no-emit-project", "--output-file", str(requirements),
+                    "uv", "export", "--frozen", "--no-dev", "--no-default-groups",
+                    "--no-hashes", "--no-emit-project",
+                    "--output-file", str(requirements),
                 ],
                 cwd=REPO_ROOT,
                 check=True,
@@ -48,13 +50,19 @@ class UvBundling:
             )  # fmt: skip
         for module in SRC.glob("*.py"):
             shutil.copy(module, output_dir)
+        size = sum(f.stat().st_size for f in Path(output_dir).rglob("*") if f.is_file())
+        if size > LAMBDA_MAX_UNZIPPED_BYTES:
+            raise RuntimeError(
+                f"Lambda bundle is {size / 1e6:.0f} MB unzipped (limit 250 MB): "
+                "check that only runtime dependencies are exported"
+            )
         return True
 
 
 def _source_hash() -> str:
-    """Hash of the code and the lockfile, so the asset changes with either."""
+    """Hash of the code, lockfile and bundling recipe, so the asset changes with any."""
     digest = hashlib.sha256()
-    for path in [*sorted(SRC.glob("*.py")), REPO_ROOT / "uv.lock"]:
+    for path in [*sorted(SRC.glob("*.py")), REPO_ROOT / "uv.lock", Path(__file__)]:
         digest.update(path.name.encode())
         digest.update(path.read_bytes())
     return digest.hexdigest()
