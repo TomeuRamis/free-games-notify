@@ -9,6 +9,7 @@ from config import (
     STORAGE_BACKEND,
     TELEGRAM_BOT_API_KEY,
 )
+from dynamo_setup import ensure_table
 from dynamo_storage import DynamoStorage
 from epic import fetch_free_games
 from models import FreeGame
@@ -68,10 +69,18 @@ def check_config(token: str, backend: str) -> list[str]:
 
 
 def make_storage(backend: str) -> Storage:
-    """Build the storage selected by `STORAGE_BACKEND` from the config."""
+    """Build the storage selected by `STORAGE_BACKEND`.
+
+    A missing DynamoDB table is created.
+
+    Raises `StorageError` if the backend cannot be set up.
+    """
     if backend == "json":
         return JsonStorage(DATA_DIR)
-    return DynamoStorage(DYNAMODB_TABLE, AWS_REGION, DYNAMODB_ENDPOINT_URL)
+    storage = DynamoStorage(DYNAMODB_TABLE, AWS_REGION, DYNAMODB_ENDPOINT_URL)
+    if ensure_table(storage.table):
+        log.info("Created DynamoDB table %s", DYNAMODB_TABLE)
+    return storage
 
 
 def main() -> None:
