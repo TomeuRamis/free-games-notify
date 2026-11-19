@@ -4,10 +4,14 @@ from collections.abc import Sequence
 from config import (
     AWS_REGION,
     DATA_DIR,
+    DYNAMODB_CREATE_TABLE,
     DYNAMODB_ENDPOINT_URL,
     DYNAMODB_TABLE,
     STORAGE_BACKEND,
     TELEGRAM_BOT_API_KEY,
+    TELEGRAM_BOT_API_KEY_PARAM,
+    ConfigError,
+    get_ssm_parameter,
 )
 from dynamo_setup import ensure_table
 from dynamo_storage import DynamoStorage
@@ -71,34 +75,57 @@ def check_config(token: str, backend: str) -> list[str]:
 def make_storage(backend: str) -> Storage:
     """Build the storage selected by `STORAGE_BACKEND`.
 
-    A missing DynamoDB table is created.
+    A missing DynamoDB table is created unless `DYNAMODB_CREATE_TABLE` is false.
 
     Raises `StorageError` if the backend cannot be set up.
     """
     if backend == "json":
         return JsonStorage(DATA_DIR)
     storage = DynamoStorage(DYNAMODB_TABLE, AWS_REGION, DYNAMODB_ENDPOINT_URL)
-    if ensure_table(storage.table):
+    if DYNAMODB_CREATE_TABLE and ensure_table(storage.table):
         log.info("Created DynamoDB table %s", DYNAMODB_TABLE)
     return storage
 
 
-def main() -> None:
-    logging.basicConfig(level=logging.INFO)
-    if problems := check_config(TELEGRAM_BOT_API_KEY, STORAGE_BACKEND):
-        for problem in problems:
-            log.error("Configuration error: %s", problem)
-        raise SystemExit(1)
-    try:
-        storage = make_storage(STORAGE_BACKEND)
-        storage.check()
-    except StorageError as e:
-        log.error("Storage error: %s", e)
-        raise SystemExit(1) from e
-    client = TelegramClient(TELEGRAM_BOT_API_KEY, storage)
+def resolve_token() -> str:
+    """Return the bot token from `TELEGRAM_BOT_API_KEY` or, failing that, SSM.
+
+    Returns an empty string if neither is configured (reported by `check_config`).
+
+    Raises:
+        ConfigError: if the SSM parameter is configured but cannot be read.
+    """
+    if TELEGRAM_BOT_API_KEY or not TELEGRAM_BOT_API_KEY_PARAM:
+        return TELEGRAM_BOT_API_KEY
+    return get_ssm_parameter(TELEGRAM_BOT_API_KEY_PARAM, AWS_REGION)
+
+
+def run() -> None:
+    """Validate the configuration and run one check (shared by CLI and Lambda).
+
+    Raises:
+        ConfigError: invalid configuration or unreadable secret.
+        StorageError: the storage backend is unusable.
+    """
+    token = resolve_token()
+    if problems := check_config(token, STORAGE_BACKEND):
+        raise ConfigError("; ".join(problems))
+    storage = make_storage(STORAGE_BACKEND)
+    storage.check()
+    client = TelegramClient(token, storage)
     # Fetch first: if Epic fails, pending Telegram updates stay unacknowledged.
     games = fetch_free_games()
     run_check(storage, client, games, client.collect_chats())
+
+
+def main() -> None:
+    """Command-line entry point: run once, exit with status 1 on setup errors."""
+    logging.basicConfig(level=logging.INFO)
+    try:
+        run()
+    except (ConfigError, StorageError) as e:
+        log.error("%s: %s", type(e).__name__, e)
+        raise SystemExit(1) from e
 
 
 if __name__ == "__main__":

@@ -7,6 +7,8 @@ import telebot
 from telebot.apihelper import ApiTelegramException
 
 import main as main_module
+from config import ConfigError
+from dynamo_storage import DynamoStorage
 from main import check_config, format_message, run_check
 from models import FreeGame
 from storage import JsonStorage
@@ -207,3 +209,31 @@ def test_main_exits_when_storage_check_fails(monkeypatch, tmp_path):
 def test_make_storage_selects_backend(tmp_path, monkeypatch):
     monkeypatch.setattr(main_module, "DATA_DIR", str(tmp_path))
     assert isinstance(main_module.make_storage("json"), JsonStorage)
+
+
+def test_run_raises_config_error_instead_of_exiting(monkeypatch):
+    monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY", "")
+    monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY_PARAM", None)
+    with pytest.raises(ConfigError, match="TELEGRAM_BOT_API_KEY"):
+        main_module.run()
+
+
+def test_resolve_token_prefers_env_then_ssm(monkeypatch):
+    monkeypatch.setattr(main_module, "AWS_REGION", "us-east-1")
+    monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY_PARAM", "/bot/token")
+    monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY", "from-env")
+    assert main_module.resolve_token() == "from-env"
+    monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY", "")
+    monkeypatch.setattr(main_module, "get_ssm_parameter", lambda name, region: "ssm")
+    assert main_module.resolve_token() == "ssm"
+
+
+def test_make_storage_skips_table_creation_when_disabled(monkeypatch):
+    monkeypatch.setattr(main_module, "AWS_REGION", "us-east-1")
+    monkeypatch.setattr(main_module, "DYNAMODB_CREATE_TABLE", False)
+
+    def boom(table):
+        raise AssertionError("must not create the table")
+
+    monkeypatch.setattr(main_module, "ensure_table", boom)
+    assert isinstance(main_module.make_storage("dynamodb"), DynamoStorage)

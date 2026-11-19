@@ -18,12 +18,13 @@ Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled
 - `src/dynamo_setup.py` — `ensure_table`: creates the DynamoDB table if missing (called from `make_storage`)
 - `docker-compose.local.yml` — local stack: bot + DynamoDB Local
 - `src/telegram_bot.py` — `TelegramClient`
-- `src/main.py` — entry point (`run_check`)
+- `src/main.py` — entry point (`run` = validate config + one check, shared by the CLI `main` and Lambda; `run_check`)
+- `src/handler.py` — AWS Lambda entry point (`lambda_handler`)
 - `tests/` — pytest, fixture in `tests/fixtures/`
 
 ## Conventions / gotchas
 
-- Env vars: `TELEGRAM_BOT_API_KEY`, `STORAGE_BACKEND` (`dynamodb` default | `json`), `DYNAMODB_TABLE`, `AWS_REGION`, `DYNAMODB_ENDPOINT_URL`, `DATA_DIR` (json only). Load from `.env`. `DATA_DIR` defaults to `<repo>/data` (absolute, so the cwd doesn't matter); Docker sets it to `/data`.
+- Env vars: `TELEGRAM_BOT_API_KEY`, `STORAGE_BACKEND` (`dynamodb` default | `json`), `DYNAMODB_TABLE`, `AWS_REGION`, `DYNAMODB_ENDPOINT_URL`, `DYNAMODB_CREATE_TABLE`, `TELEGRAM_BOT_API_KEY_PARAM` (SSM alternative to the token), `DATA_DIR` (json only). Load from `.env`. `DATA_DIR` defaults to `<repo>/data` (absolute, so the cwd doesn't matter); Docker sets it to `/data`.
 - Never read, edit or commit `.env` or `.venv/`.
 - No import-time side effects; everything runs from `main()` under `if __name__ == "__main__":`.
 - Keep it small and simple; other code depends only on the `Storage` protocol.

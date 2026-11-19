@@ -20,6 +20,7 @@ src/
 ├── dynamo_storage.py # DynamoStorage (default backend)
 ├── dynamo_setup.py  # ensure_table: create the DynamoDB table if missing
 ├── telegram_bot.py  # TelegramClient: collect chats, send to all
+├── handler.py       # AWS Lambda entry point (lambda_handler)
 └── main.py          # entry point
 tests/               # pytest
 data/                # games.json, chats.json (json backend only, git-ignored)
@@ -33,6 +34,8 @@ data/                # games.json, chats.json (json backend only, git-ignored)
 | `STORAGE_BACKEND`      | `dynamodb` (default) or `json`               |
 | `DYNAMODB_TABLE`       | DynamoDB table name (default `free-games-notify`) |
 | `AWS_REGION`           | Optional; otherwise the standard AWS config (`AWS_DEFAULT_REGION`, `~/.aws/config`) |
+| `DYNAMODB_CREATE_TABLE`| Create the table on startup if missing (default `true`; the AWS deployment sets `false` because the IaC owns the table) |
+| `TELEGRAM_BOT_API_KEY_PARAM` | Optional; name of an SSM SecureString parameter holding the token, used when `TELEGRAM_BOT_API_KEY` is not set (Lambda) |
 | `DYNAMODB_ENDPOINT_URL`| Optional; custom endpoint, e.g. DynamoDB Local |
 | `DATA_DIR`             | `json` backend only: directory for the JSON files (default `<repo>/data`, independent of the working directory) |
 
