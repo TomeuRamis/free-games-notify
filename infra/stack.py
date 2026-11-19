@@ -1,30 +1,10 @@
-from aws_cdk import (
-    CfnOutput,
-    Duration,
-    RemovalPolicy,
-    Stack,
-)
-from aws_cdk import (
-    aws_budgets as budgets,
-)
-from aws_cdk import (
-    aws_dynamodb as dynamodb,
-)
-from aws_cdk import (
-    aws_events as events,
-)
-from aws_cdk import (
-    aws_events_targets as targets,
-)
-from aws_cdk import (
-    aws_iam as iam,
-)
-from aws_cdk import (
-    aws_lambda as lambda_,
-)
-from aws_cdk import (
-    aws_logs as logs,
-)
+from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import aws_dynamodb as dynamodb
+from aws_cdk import aws_events as events
+from aws_cdk import aws_events_targets as targets
+from aws_cdk import aws_iam as iam
+from aws_cdk import aws_lambda as lambda_
+from aws_cdk import aws_logs as logs
 from constructs import Construct
 
 # SSM SecureString holding the bot token. CloudFormation cannot create
@@ -37,7 +17,6 @@ class FreeGamesStack(Stack):
 
     Args:
         code: the Lambda code (zip with `src/` and its dependencies).
-        alert_email: if given, a $1/month AWS Budget alert is sent to it.
     """
 
     def __init__(
@@ -46,7 +25,6 @@ class FreeGamesStack(Stack):
         construct_id: str,
         *,
         code: lambda_.Code,
-        alert_email: str | None = None,
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
@@ -117,32 +95,6 @@ class FreeGamesStack(Stack):
             schedule=events.Schedule.rate(Duration.hours(6)),
             targets=[targets.LambdaFunction(function)],  # pyright: ignore[reportArgumentType]
         )
-
-        if alert_email:
-            budgets.CfnBudget(
-                self,
-                "Budget",
-                budget=budgets.CfnBudget.BudgetDataProperty(
-                    budget_type="COST",
-                    time_unit="MONTHLY",
-                    budget_limit=budgets.CfnBudget.SpendProperty(amount=1, unit="USD"),
-                ),
-                notifications_with_subscribers=[
-                    budgets.CfnBudget.NotificationWithSubscribersProperty(
-                        notification=budgets.CfnBudget.NotificationProperty(
-                            notification_type="ACTUAL",
-                            comparison_operator="GREATER_THAN",
-                            threshold=80,
-                            threshold_type="PERCENTAGE",
-                        ),
-                        subscribers=[
-                            budgets.CfnBudget.SubscriberProperty(
-                                subscription_type="EMAIL", address=alert_email
-                            )
-                        ],
-                    )
-                ],
-            )
 
         CfnOutput(self, "FunctionName", value=function.function_name)
         CfnOutput(self, "TableName", value=table.table_name)

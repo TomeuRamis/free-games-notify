@@ -97,7 +97,7 @@ Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-notify && docke
 
 ## Deploying to AWS (free tier)
 
-`infra/` is an AWS CDK (Python) app: a DynamoDB table (provisioned 1 RCU/1 WCU, inside the always-free tier), a Lambda (zip built locally with `uv`, no Docker or ECR) and an EventBridge rule that runs it every 6 hours, with 14-day log retention and an optional $1 budget alert. The Lambda is not in a VPC (a NAT gateway would cost money) and gets least-privilege IAM; the table is owned by the stack, so `DYNAMODB_CREATE_TABLE=false` there.
+`infra/` is an AWS CDK (Python) app: a DynamoDB table (provisioned 1 RCU/1 WCU, inside the always-free tier), a Lambda (zip built locally with `uv`, no Docker or ECR) and an EventBridge rule that runs it every 6 hours, with 14-day log retention. The Lambda is not in a VPC (a NAT gateway would cost money) and gets least-privilege IAM; the table is owned by the stack, so `DYNAMODB_CREATE_TABLE=false` there.
 
 Prerequisites: Node.js 22 (for the CDK CLI), `uv`, the AWS CLI and credentials for a test account. `npx aws-cdk@2 synth` (no AWS access needed) builds the bundle and the template and is a good first check before deploying.
 
@@ -107,9 +107,24 @@ aws ssm put-parameter --name /free-games-notify/telegram-bot-token \
   --type SecureString --value '<bot token>'     # once; CloudFormation cannot create SecureStrings
 cd infra
 npx aws-cdk@2 bootstrap                          # once per account/region
-npx aws-cdk@2 deploy -c alert_email=you@example.com   # the context value is optional
+npx aws-cdk@2 deploy
 aws lambda invoke --function-name <FunctionName output> /dev/null   # run once by hand
 npx aws-cdk@2 destroy                            # remove everything (the table is deleted too)
 ```
 
 Tests for the stack run with `uv run pytest` (they use `Code.from_inline`, no bundling or AWS access; the CDK library needs Node on the PATH).
+
+### Budget alert
+
+The budget is created with the AWS CLI rather than CDK: CloudFormation does not offer `AWS::Budgets::Budget` in every region (not in `eu-north-1`), and some organizations block `us-east-1`, where a separate stack would have to live. A $1/month budget that emails at 80% of actual spend:
+
+```bash
+aws budgets create-budget --account-id "$(aws sts get-caller-identity --query Account --output text)" \
+  --budget '{"BudgetName":"free-games-notify-monthly","BudgetLimit":{"Amount":"1","Unit":"USD"},"TimeUnit":"MONTHLY","BudgetType":"COST"}' \
+  --notifications-with-subscribers '[{"Notification":{"NotificationType":"ACTUAL","ComparisonOperator":"GREATER_THAN","Threshold":80,"ThresholdType":"PERCENTAGE"},"Subscribers":[{"SubscriptionType":"EMAIL","Address":"you@example.com"}]}]'
+```
+
+### Gotchas
+
+- The bundle must stay under Lambda's 250 MB unzipped limit: `bundling.py` exports only runtime dependencies (`--no-default-groups`, otherwise the CDK libraries from the `infra` group end up in the zip) and fails at synth if the limit is exceeded.
+- If your `.env` has Windows line endings, a copied token may end in `\r`; the code strips whitespace from the token.

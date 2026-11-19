@@ -16,7 +16,7 @@ Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled
 - `src/storage.py` — `Storage` Protocol, `StorageError` + `JsonStorage` (`data/games.json`, `data/chats.json`)
 - `src/dynamo_storage.py` — `DynamoStorage` (default backend; single table, keys `pk`/`sk`), tested with `moto`
 - `src/dynamo_setup.py` — `ensure_table`: creates the DynamoDB table if missing (called from `make_storage`)
-- `infra/` — AWS CDK (Python) app: `stack.py` (table, Lambda, schedule, budget), `bundling.py` (zip built with `uv`), `app.py`; run CDK commands from `infra/`; dependencies in the `infra` uv group; tests in `infra/tests/`
+- `infra/` — AWS CDK (Python) app: `stack.py` (table, Lambda, schedule), `bundling.py` (zip built with `uv`), `app.py`; run CDK commands from `infra/`; dependencies in the `infra` uv group; tests in `infra/tests/`
 - `docker-compose.local.yml` — local stack: bot + DynamoDB Local
 - `src/telegram_bot.py` — `TelegramClient`
 - `src/main.py` — entry point (`run` = validate config + one check, shared by the CLI `main` and Lambda; `run_check`)

@@ -4,13 +4,12 @@ from aws_cdk.assertions import Match, Template
 from stack import TOKEN_PARAMETER, FreeGamesStack
 
 
-def make_template(alert_email=None) -> Template:
+def make_template() -> Template:
     app = cdk.App()
     stack = FreeGamesStack(
         app,
         "Test",
         code=lambda_.Code.from_inline("def lambda_handler(e, c): pass"),
-        alert_email=alert_email,
     )
     return Template.from_stack(stack)
 
@@ -73,8 +72,3 @@ def test_no_create_table_permission():
     actions = str(policies)
     assert "dynamodb:CreateTable" not in actions
     assert "ssm:GetParameter" in actions
-
-
-def test_budget_only_with_email():
-    make_template().resource_count_is("AWS::Budgets::Budget", 0)
-    make_template("me@example.com").resource_count_is("AWS::Budgets::Budget", 1)
