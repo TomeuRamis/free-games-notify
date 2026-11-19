@@ -5,9 +5,9 @@ A one-shot Python script that checks the Epic Games Store for games that are **f
 ## How it works
 
 1. `epic.py` calls the Epic API ([`epicstore-api`](https://pypi.org/project/epicstore-api/)) and keeps games with an active promotion that sets the price to 0. Upcoming promotions and always-free games are ignored.
-2. `telegram_bot.py` reads pending Telegram updates: **any message** or being added to a (private) group registers the chat in `data/chats.json`; being removed unregisters it. A chat that rejects a message with HTTP 403 (bot blocked or kicked) is unregistered too.
+2. `telegram_bot.py` reads pending Telegram updates: **any message** or being added to a (private) group registers the chat in storage; being removed unregisters it. A chat that rejects a message with HTTP 403 (bot blocked or kicked) is unregistered too.
 3. A chat registered in this run receives all currently free games.
-4. Games not yet stored (same id + promotion start) are sent to all other chats and saved in `data/games.json`.
+4. Games not yet stored (same id + promotion start) are sent to all other chats and saved in storage.
 
 ## Layout
 
@@ -17,10 +17,11 @@ src/
 ├── models.py        # FreeGame dataclass
 ├── epic.py          # fetch + filter free games
 ├── storage.py       # Storage protocol + JsonStorage
+├── dynamo_storage.py # DynamoStorage (default backend)
 ├── telegram_bot.py  # TelegramClient: collect chats, send to all
 └── main.py          # entry point
 tests/               # pytest
-data/                # games.json, chats.json (git-ignored)
+data/                # games.json, chats.json (json backend only, git-ignored)
 ```
 
 ## Configuration
@@ -28,9 +29,28 @@ data/                # games.json, chats.json (git-ignored)
 | Variable               | Description                                  |
 | ---------------------- | -------------------------------------------- |
 | `TELEGRAM_BOT_API_KEY` | Telegram bot token (from @BotFather), required |
-| `DATA_DIR`             | Directory for JSON data files (default `<repo>/data`, independent of the working directory) |
+| `STORAGE_BACKEND`      | `dynamodb` (default) or `json`               |
+| `DYNAMODB_TABLE`       | DynamoDB table name (default `free-games-notify`) |
+| `AWS_REGION`           | Optional; otherwise the standard AWS config (`AWS_DEFAULT_REGION`, `~/.aws/config`) |
+| `DYNAMODB_ENDPOINT_URL`| Optional; custom endpoint, e.g. DynamoDB Local |
+| `DATA_DIR`             | `json` backend only: directory for the JSON files (default `<repo>/data`, independent of the working directory) |
 
-Put them in a git-ignored `.env` file (see `.env.example`). The script validates the configuration first and exits with status 1 and a clear log message if the token is missing or `DATA_DIR` cannot be created or written to, before contacting Epic or Telegram.
+AWS credentials are read the usual way (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in `.env`, `~/.aws`, or an IAM role). The IAM identity needs `dynamodb:GetItem`, `PutItem`, `DeleteItem`, `Query` and `DescribeTable` on the table.
+
+Put them in a git-ignored `.env` file (see `.env.example`). The script validates the configuration first and exits with status 1 and a clear log message if the token is missing `STORAGE_BACKEND` is invalid, or the storage is unusable (DynamoDB table missing or unreachable, `DATA_DIR` not writable), before contacting Epic or Telegram.
+
+## DynamoDB table
+
+Create it once (single table, string keys `pk` and `sk`; chats are `CHAT`/`<chat id>`, games `GAME`/`<id>#<promotion start>`):
+
+```bash
+aws dynamodb create-table --table-name free-games-notify \
+  --attribute-definitions AttributeName=pk,AttributeType=S AttributeName=sk,AttributeType=S \
+  --key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE \
+  --billing-mode PAY_PER_REQUEST
+```
+
+For local development without AWS use `STORAGE_BACKEND=json`, or DynamoDB Local with `DYNAMODB_ENDPOINT_URL=http://localhost:8000`.
 
 ## Running
 
@@ -53,7 +73,7 @@ docker compose build
 docker compose run --rm bot   # one run; schedule this with host cron
 ```
 
-Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-notify && docker compose run --rm bot`. Reads `TELEGRAM_BOT_API_KEY` from `.env`; data persists in `./data` (mounted at `/data`).
+Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-notify && docker compose run --rm bot`. Reads `TELEGRAM_BOT_API_KEY` from `.env`; with the default DynamoDB backend add the AWS credentials (and region) to `.env`; with `STORAGE_BACKEND=json` data persists in `./data` (mounted at `/data`).
 
 ## Notes
 

@@ -13,14 +13,15 @@ Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled
 - `src/config.py` — env vars via `python-dotenv`
 - `src/models.py` — `FreeGame` dataclass
 - `src/epic.py` — fetch + filter (`parse_free_games` is pure and tested)
-- `src/storage.py` — `Storage` Protocol + `JsonStorage` (`data/games.json`, `data/chats.json`)
+- `src/storage.py` — `Storage` Protocol, `StorageError` + `JsonStorage` (`data/games.json`, `data/chats.json`)
+- `src/dynamo_storage.py` — `DynamoStorage` (default backend; single table, keys `pk`/`sk`), tested with `moto`
 - `src/telegram_bot.py` — `TelegramClient`
 - `src/main.py` — entry point (`run_check`)
 - `tests/` — pytest, fixture in `tests/fixtures/`
 
 ## Conventions / gotchas
 
-- Env vars: `TELEGRAM_BOT_API_KEY`, `DATA_DIR`. Load from `.env`. `DATA_DIR` defaults to `<repo>/data` (absolute, so the cwd doesn't matter); Docker sets it to `/data`.
+- Env vars: `TELEGRAM_BOT_API_KEY`, `STORAGE_BACKEND` (`dynamodb` default | `json`), `DYNAMODB_TABLE`, `AWS_REGION`, `DYNAMODB_ENDPOINT_URL`, `DATA_DIR` (json only). Load from `.env`. `DATA_DIR` defaults to `<repo>/data` (absolute, so the cwd doesn't matter); Docker sets it to `/data`.
 - Never read, edit or commit `.env` or `.venv/`.
 - No import-time side effects; everything runs from `main()` under `if __name__ == "__main__":`.
 - Keep it small and simple; other code depends only on the `Storage` protocol.
