@@ -21,7 +21,7 @@ Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled
 ## Conventions / gotchas
 
 - Env vars: `TELEGRAM_BOT_API_KEY`, `DATA_DIR`. Load from `.env`. `DATA_DIR` defaults to `<repo>/data` (absolute, so the cwd doesn't matter); Docker sets it to `/data`.
-- Never read, edit or commit `.env`, `.venv/` or `SDK/`.
+- Never read, edit or commit `.env` or `.venv/`.
 - No import-time side effects; everything runs from `main()` under `if __name__ == "__main__":`.
 - Keep it small and simple; other code depends only on the `Storage` protocol.
 

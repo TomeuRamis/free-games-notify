@@ -18,8 +18,8 @@ A cron-style Python script (run once per day) that:
 - **Upcoming promotions:** ignored (not announced, not stored). Announce only when the promotion is live.
 - **Language/format:** English only, text only (no images).
 - **Storage:** JSON files in `data/` (directory from the `DATA_DIR` env var, default `data/`). Access goes through a `Storage` abstraction so another backend (now planned: DynamoDB, see Roadmap) can replace it without touching other code.
-- **Secrets:** `TELEGRAM_BOT_API_KEY` (and any chat IDs) come from environment variables / `.env` only. Never read, edit or commit `.env`, `.venv/` or `SDK/`. The `SDK/` Firebase folder is abandoned; ignore it.
-- **Dependencies:** add what is needed, prefer existing libraries over hand-rolled code, avoid extra packages. Expected: `python-dotenv`, `pytest` (dev). Keep `epicstore-api` and `telebot` (pyTelegramBotAPI). Remove `fastapi`.
+- **Secrets:** `TELEGRAM_BOT_API_KEY` (and any chat IDs) come from environment variables / `.env` only. Never read, edit or commit `.env` or `.venv/`.
+- **Dependencies:** add what is needed, prefer existing libraries over hand-rolled code, avoid extra packages. Expected: `python-dotenv`, `pytest` (dev). Keep `epicstore-api` and `telebot` (a thin PyPI wrapper that pulls in pyTelegramBotAPI, imported as `telebot`). Remove `fastapi`.
 - **Old data:** `output/chatid.json` and `output/free.json` were test files. Ignore/delete them; do not migrate.
 - **Testing:** after completing a requirement, write a small test suite for that requirement.
 
@@ -62,12 +62,12 @@ class Storage(Protocol):
     def list_chats(self) -> list[int]: ...
     def add_chat(self, chat_id: int) -> None: ...
 ```
-`JsonStorage(data_dir)` implements it with `games.json` and `chats.json`, creating the directory/files on demand and writing atomically (write temp file, then replace). A game is "known" when the pair `(id, promotion start)` is stored, so the same game going free again later is announced again. A future `SqliteStorage` implements the same four methods; nothing else changes.
+`JsonStorage(data_dir)` (this snippet is simplified: `add_chat` returns `bool` and there is also `remove_chat`) implements it with `games.json` and `chats.json`, creating the directory/files on demand and writing atomically (write temp file, then replace). A game is "known" when the pair `(id, promotion start)` is stored, so the same game going free again later is announced again. A future `SqliteStorage` implements the same four methods; nothing else changes.
 
 ### `telegram_bot.py`
 `TelegramClient(token, storage)`:
-- `collect_chats()`: calls `bot.get_updates()` once, and for `my_chat_member` updates (bot added to / removed from a group) and `/start` messages, calls `storage.add_chat`. Then acknowledges the updates. Runs at the start of every check, so no polling loop is needed.
-- `send_to_all(text)`: sends to every chat in storage; one failing chat (bot kicked, blocked) is logged and skipped, it must not stop the others.
+- `collect_chats()`: reads all pending updates; any message and `my_chat_member` updates (bot added to / removed from a group) register or unregister the chat, group migrations replace the chat id. Then acknowledges the updates. Runs at the start of every check, so no polling loop is needed.
+- `send_to_all(text)`: sends to every chat in storage; one failing chat is logged and skipped, it must not stop the others. A chat that answers HTTP 403 (bot blocked/kicked, chat deleted) is removed from storage.
 - Telegram bots cannot list the groups they are in; they must be recorded as above.
 
 ### `main.py` flow
@@ -85,7 +85,18 @@ Save the game after sending so a crash does not lose the notification. Use `logg
 
 ## Progress
 
-Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`; 20 tests passing. **Packaging done:** `free-games-notify` console script (`[project.scripts]` + setuptools build-system); `DATA_DIR` default is now `<repo>/data` (absolute, cwd-independent); Docker still runs `main.py` directly (`--no-install-project`). Docker image not built/verified (daemon was not running). Not done: `.env.example` (creation was blocked by permission settings; add manually with `TELEGRAM_BOT_API_KEY=` and `DATA_DIR=data`). Not run against the real Telegram API (no token used).
+Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`. **Packaging done:** `free-games-notify` console script; `DATA_DIR` default is `<repo>/data`. **CI done:** GitHub Actions (ruff, ruff format, pyright, pytest). **Pre-deployment hardening:** fail fast on invalid config (missing `TELEGRAM_BOT_API_KEY`, uncreatable/unwritable `DATA_DIR`) before any network call; chats answering 403 are unregistered; 25 tests passing. Docs de-staled (`.env.example` exists, abandoned `SDK/` references removed).
+
+Not done / not verified: Docker image never built; never run against the real Telegram API.
+
+### Pre-deployment checklist (remaining)
+
+1. Build the image and do a real run with a test bot and a private test group.
+2. Don't mark a game as announced if every send failed (retry next run); log Epic API errors clearly and tolerate one malformed element.
+3. Failure alerting for the cron job (e.g. healthchecks.io ping); run every 6 h rather than 24 h because of Telegram's 24 h update retention.
+4. Pin the uv image version in the Dockerfile; consider building the image in CI.
+5. Consider depending on `pyTelegramBotAPI` directly instead of the `telebot` wrapper.
+6. Tests for `collect_chats` edge cases beyond the current ones; small send throttle if many chats.
 
 ## Steps
 

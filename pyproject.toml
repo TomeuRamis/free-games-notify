@@ -33,8 +33,6 @@ dev = [
 ]
 
 [tool.ruff]
-extend-exclude = ["SDK"]
-
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 

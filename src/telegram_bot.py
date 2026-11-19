@@ -2,6 +2,7 @@ import logging
 from collections.abc import Sequence
 
 import telebot
+from telebot.apihelper import ApiTelegramException
 
 from storage import Storage
 
@@ -59,12 +60,24 @@ class TelegramClient:
         return new_chats
 
     def send(self, chat_id: int, text: str) -> None:
+        """Send `text` to one chat; never raises.
+
+        Errors are logged. On HTTP 403 (bot blocked, kicked or chat deleted)
+        the chat is unregistered so it is not retried on every run.
+        """
         try:
             self.bot.send_message(chat_id, text)
+        except ApiTelegramException as e:
+            if e.error_code == 403:
+                log.warning("Chat %s is unreachable (%s); removing it", chat_id, e)
+                self.storage.remove_chat(chat_id)
+            else:
+                log.exception("Could not send message to chat %s", chat_id)
         except Exception:
             log.exception("Could not send message to chat %s", chat_id)
 
     def send_to_all(self, text: str, exclude: Sequence[int] = ()) -> None:
+        """Send `text` to every registered chat except those in `exclude`."""
         for chat_id in self.storage.list_chats():
             if chat_id not in exclude:
                 self.send(chat_id, text)

@@ -1,5 +1,7 @@
 import logging
+import os
 from collections.abc import Sequence
+from pathlib import Path
 
 from config import DATA_DIR, TELEGRAM_BOT_API_KEY
 from epic import fetch_free_games
@@ -37,8 +39,34 @@ def run_check(
         storage.save_game(game)
 
 
+def check_config(token: str, data_dir: str) -> list[str]:
+    """Return a human-readable problem for each invalid setting (empty if all OK).
+
+    Checked up front so a misconfiguration fails before any message is sent;
+    otherwise an unwritable data dir would make every run re-announce games.
+    """
+    problems = []
+    if not token:
+        problems.append(
+            "TELEGRAM_BOT_API_KEY is not set (put it in .env or the environment)"
+        )
+    path = Path(data_dir)
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        problems.append(f"DATA_DIR {data_dir!r} cannot be created: {e}")
+    else:
+        if not os.access(path, os.W_OK):
+            problems.append(f"DATA_DIR {data_dir!r} is not writable")
+    return problems
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
+    if problems := check_config(TELEGRAM_BOT_API_KEY, DATA_DIR):
+        for problem in problems:
+            log.error("Configuration error: %s", problem)
+        raise SystemExit(1)
     storage = JsonStorage(DATA_DIR)
     client = TelegramClient(TELEGRAM_BOT_API_KEY, storage)
     # Fetch first: if Epic fails, pending Telegram updates stay unacknowledged.

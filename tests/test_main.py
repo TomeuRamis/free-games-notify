@@ -2,9 +2,12 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
 
+import pytest
 import telebot
+from telebot.apihelper import ApiTelegramException
 
-from main import format_message, run_check
+import main as main_module
+from main import check_config, format_message, run_check
 from models import FreeGame
 from storage import JsonStorage
 from telegram_bot import TelegramClient
@@ -25,7 +28,8 @@ def make_client(storage, bot) -> TelegramClient:
 
 
 class FakeBot:
-    def __init__(self, updates=(), fail_for=()):
+    def __init__(self, updates=(), fail_for=(), error=None):
+        self.error = error or RuntimeError("network down")
         self.updates = list(updates)
         self.fail_for = set(fail_for)
         self.sent = []
@@ -37,7 +41,7 @@ class FakeBot:
 
     def send_message(self, chat_id, text):
         if chat_id in self.fail_for:
-            raise RuntimeError("kicked")
+            raise self.error
         self.sent.append((chat_id, text))
 
 
@@ -145,3 +149,51 @@ def test_failing_chat_does_not_stop_others(tmp_path):
     bot = FakeBot(fail_for=[1])
     make_client(storage, bot).send_to_all("hi")
     assert bot.sent == [(2, "hi")]
+
+
+def api_error(code):
+    return ApiTelegramException(
+        "sendMessage", None, {"error_code": code, "description": "Forbidden"}
+    )
+
+
+def test_403_removes_chat_but_other_errors_keep_it(tmp_path):
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(1)
+    storage.add_chat(2)
+    storage.add_chat(3)
+    make_client(storage, FakeBot(fail_for=[1], error=api_error(403))).send_to_all("x")
+    assert storage.list_chats() == [2, 3]
+    make_client(storage, FakeBot(fail_for=[2], error=api_error(429))).send_to_all("x")
+    make_client(storage, FakeBot(fail_for=[3])).send_to_all("x")
+    assert storage.list_chats() == [2, 3]
+
+
+def test_check_config_ok(tmp_path):
+    assert check_config("token", str(tmp_path / "new")) == []
+    assert (tmp_path / "new").is_dir()
+
+
+def test_check_config_missing_token(tmp_path):
+    problems = check_config("", str(tmp_path))
+    assert len(problems) == 1 and "TELEGRAM_BOT_API_KEY" in problems[0]
+
+
+def test_check_config_data_dir_not_creatable(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")
+    problems = check_config("token", str(blocker / "data"))
+    assert len(problems) == 1 and "DATA_DIR" in problems[0]
+
+
+def test_main_exits_before_fetching_when_misconfigured(monkeypatch, tmp_path):
+    monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY", "")
+    monkeypatch.setattr(main_module, "DATA_DIR", str(tmp_path))
+
+    def boom():
+        raise AssertionError("Epic must not be called")
+
+    monkeypatch.setattr(main_module, "fetch_free_games", boom)
+    with pytest.raises(SystemExit) as exc:
+        main_module.main()
+    assert exc.value.code == 1

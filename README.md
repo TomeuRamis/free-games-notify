@@ -5,7 +5,7 @@ A one-shot Python script that checks the Epic Games Store for games that are **f
 ## How it works
 
 1. `epic.py` calls the Epic API ([`epicstore-api`](https://pypi.org/project/epicstore-api/)) and keeps games with an active promotion that sets the price to 0. Upcoming promotions and always-free games are ignored.
-2. `telegram_bot.py` reads pending Telegram updates: **any message** or being added to a (private) group registers the chat in `data/chats.json`; being removed unregisters it.
+2. `telegram_bot.py` reads pending Telegram updates: **any message** or being added to a (private) group registers the chat in `data/chats.json`; being removed unregisters it. A chat that rejects a message with HTTP 403 (bot blocked or kicked) is unregistered too.
 3. A chat registered in this run receives all currently free games.
 4. Games not yet stored (same id + promotion start) are sent to all other chats and saved in `data/games.json`.
 
@@ -27,10 +27,10 @@ data/                # games.json, chats.json (git-ignored)
 
 | Variable               | Description                                  |
 | ---------------------- | -------------------------------------------- |
-| `TELEGRAM_BOT_API_KEY` | Telegram bot token (from @BotFather)         |
+| `TELEGRAM_BOT_API_KEY` | Telegram bot token (from @BotFather), required |
 | `DATA_DIR`             | Directory for JSON data files (default `<repo>/data`, independent of the working directory) |
 
-Put them in a git-ignored `.env` file.
+Put them in a git-ignored `.env` file (see `.env.example`). The script validates the configuration first and exits with status 1 and a clear log message if the token is missing or `DATA_DIR` cannot be created or written to, before contacting Epic or Telegram.
 
 ## Running
 
