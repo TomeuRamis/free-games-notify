@@ -117,7 +117,7 @@ Not done / not verified: Docker image never built; never run against the real Te
 
 ## Roadmap: AWS deployment & more channels
 
-**Update (supersedes the decisions below where they differ):** IaC lives in this repo under `infra/`, written with **AWS CDK (Python)**; Lambda is a **zip package** (no ECR) triggered by an EventBridge rule `rate(6 hours)`; DynamoDB is **provisioned 1 RCU/1 WCU** (always-free; on-demand is not); the bot token is an SSM SecureString created by hand. Order: (1) code prep for Lambda — done; (2) `infra/` CDK stack; (3) optional OIDC deploy workflow; before making the repo public: scrub the Telegram user id from git history (`output/chatid.json`) and add a LICENSE.
+**Update (supersedes the decisions below where they differ):** IaC lives in this repo under `infra/`, written with **AWS CDK (Python)**; Lambda is a **zip package** (no ECR) triggered by an EventBridge rule `rate(6 hours)`; DynamoDB is **provisioned 1 RCU/1 WCU** (always-free; on-demand is not); the bot token is an SSM SecureString created by hand. Order: (1) code prep for Lambda — done; (2) `infra/` CDK stack — written, tests + synth verified, **not deployed yet**; (3) optional OIDC deploy workflow; before making the repo public: scrub the Telegram user id from git history (`output/chatid.json`) and add a LICENSE.
 
 Decisions from the deployment discussion. Do the steps in order: abstractions first (testable locally), AWS last.
 

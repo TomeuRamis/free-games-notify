@@ -94,3 +94,22 @@ Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-notify && docke
 - Telegram keeps unread updates for 24 h: run at least once a day, or chats that wrote/added the bot in between may be missed.
 - To let the bot see all messages in a group (not just commands), disable privacy mode in @BotFather (`/setprivacy`). Being added to a group registers it regardless.
 - Add the bot to a group via the group's "Add member" menu; it must be allowed to join groups (`/setjoingroups`).
+
+## Deploying to AWS (free tier)
+
+`infra/` is an AWS CDK (Python) app: a DynamoDB table (provisioned 1 RCU/1 WCU, inside the always-free tier), a Lambda (zip built locally with `uv`, no Docker or ECR) and an EventBridge rule that runs it every 6 hours, with 14-day log retention and an optional $1 budget alert. The Lambda is not in a VPC (a NAT gateway would cost money) and gets least-privilege IAM; the table is owned by the stack, so `DYNAMODB_CREATE_TABLE=false` there.
+
+Prerequisites: Node.js (for the CDK CLI), `uv`, and AWS credentials for a test account.
+
+```bash
+uv sync --group infra
+aws ssm put-parameter --name /free-games-notify/telegram-bot-token \
+  --type SecureString --value '<bot token>'     # once; CloudFormation cannot create SecureStrings
+cd infra
+npx aws-cdk@2 bootstrap                          # once per account/region
+npx aws-cdk@2 deploy -c alert_email=you@example.com   # the context value is optional
+aws lambda invoke --function-name <FunctionName output> /dev/null   # run once by hand
+npx aws-cdk@2 destroy                            # remove everything (the table is deleted too)
+```
+
+Tests for the stack run with `uv run pytest` (they use `Code.from_inline`, no bundling or AWS access; the CDK library needs Node on the PATH).
