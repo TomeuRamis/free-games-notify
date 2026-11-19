@@ -32,6 +32,7 @@ src/
 ├── epic.py          # fetch + parse + filter -> list[FreeGame]
 ├── storage.py       # Storage Protocol + JsonStorage (data/ dir from DATA_DIR)
 ├── dynamo_storage.py # DynamoStorage (default)
+├── dynamo_setup.py  # ensure_table (create table if missing)
 ├── telegram_bot.py  # TelegramClient: collect chats, send_to_all(text)
 └── main.py          # entry point: run_check()  (guarded by __name__ == "__main__")
 tests/               # pytest: epic filter, new-game detection, JsonStorage
@@ -86,13 +87,13 @@ Save the game after sending so a crash does not lose the notification. Use `logg
 
 ## Progress
 
-Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`. **Packaging done:** `free-games-notify` console script; `DATA_DIR` default is `<repo>/data`. **CI done:** GitHub Actions (ruff, ruff format, pyright, pytest). **Pre-deployment hardening:** fail fast on invalid config (missing `TELEGRAM_BOT_API_KEY`, uncreatable/unwritable `DATA_DIR`) before any network call; chats answering 403 are unregistered; **DynamoDB storage done:** `DynamoStorage` (single table, `pk`/`sk`, atomic `add_chat` via conditional put) is the default, `JsonStorage` selectable with `STORAGE_BACKEND=json`; `Storage.check()` verifies the backend at startup; 34 tests passing (DynamoDB tested with `moto`). Docs de-staled (`.env.example` exists, abandoned `SDK/` references removed).
+Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`. **Packaging done:** `free-games-notify` console script; `DATA_DIR` default is `<repo>/data`. **CI done:** GitHub Actions (ruff, ruff format, pyright, pytest). **Pre-deployment hardening:** fail fast on invalid config (missing `TELEGRAM_BOT_API_KEY`, uncreatable/unwritable `DATA_DIR`) before any network call; chats answering 403 are unregistered; **DynamoDB storage done:** `DynamoStorage` (single table, `pk`/`sk`, atomic `add_chat` via conditional put) is the default, `JsonStorage` selectable with `STORAGE_BACKEND=json`; `Storage.check()` verifies the backend at startup; the table is created automatically if missing (`dynamo_setup.ensure_table`); `docker-compose.local.yml` runs the bot against DynamoDB Local (verified: DynamoDB healthy, table auto-created and reused on the next run; only the real Telegram call is untested); 38 tests passing (DynamoDB tested with `moto`). Docs de-staled (`.env.example` exists, abandoned `SDK/` references removed).
 
 Not done / not verified: Docker image never built; never run against the real Telegram API or a real DynamoDB table; `.env.example` does not yet list the new variables.
 
 ### Pre-deployment checklist (remaining)
 
-1. Create the DynamoDB table (README has the command), add AWS credentials to `.env`, build the image and do a real run with a test bot and a private test group. Add the new env vars to `.env.example`.
+1. Run the local stack (`docker-compose.local.yml`) with a test bot and a private test group; then the same against real DynamoDB with AWS credentials in `.env`. Build the image and do a real run with a test bot and a private test group. Add the new env vars to `.env.example`.
 2. Don't mark a game as announced if every send failed (retry next run); log Epic API errors clearly and tolerate one malformed element.
 3. Failure alerting for the cron job (e.g. healthchecks.io ping); run every 6 h rather than 24 h because of Telegram's 24 h update retention.
 4. Pin the uv image version in the Dockerfile; consider building the image in CI.

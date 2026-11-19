@@ -1,0 +1,42 @@
+# Local test stack: the bot plus a DynamoDB Local container (no AWS account needed).
+# The bot creates the table on its first run.
+#
+#   docker compose -f docker-compose.local.yml run --rm bot   # one check (builds on first use)
+#   docker compose -f docker-compose.local.yml down           # stop DynamoDB, keep its data
+#   docker compose -f docker-compose.local.yml down -v        # ...and delete the data
+#
+# Requires a `.env` with TELEGRAM_BOT_API_KEY. The storage settings below
+# override anything in `.env`, so a real AWS config there is never used here.
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    # Root so the named volume is writable; persistent, shared database file.
+    user: root
+    command: -jar DynamoDBLocal.jar -sharedDb -dbPath /data
+    volumes:
+      - dynamodb-data:/data
+    healthcheck:
+      # No curl in the image: just check that the port accepts connections.
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8000'"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  bot:
+    build: .
+    # One-shot: use `docker compose run`, not `up`.
+    restart: "no"
+    depends_on:
+      dynamodb:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      STORAGE_BACKEND: dynamodb
+      DYNAMODB_TABLE: free-games-notify
+      DYNAMODB_ENDPOINT_URL: http://dynamodb:8000
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+
+volumes:
+  dynamodb-data:

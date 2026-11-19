@@ -15,6 +15,8 @@ Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled
 - `src/epic.py` — fetch + filter (`parse_free_games` is pure and tested)
 - `src/storage.py` — `Storage` Protocol, `StorageError` + `JsonStorage` (`data/games.json`, `data/chats.json`)
 - `src/dynamo_storage.py` — `DynamoStorage` (default backend; single table, keys `pk`/`sk`), tested with `moto`
+- `src/dynamo_setup.py` — `ensure_table`: creates the DynamoDB table if missing (called from `make_storage`)
+- `docker-compose.local.yml` — local stack: bot + DynamoDB Local
 - `src/telegram_bot.py` — `TelegramClient`
 - `src/main.py` — entry point (`run_check`)
 - `tests/` — pytest, fixture in `tests/fixtures/`

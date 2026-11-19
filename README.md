@@ -18,6 +18,7 @@ src/
 ├── epic.py          # fetch + filter free games
 ├── storage.py       # Storage protocol + JsonStorage
 ├── dynamo_storage.py # DynamoStorage (default backend)
+├── dynamo_setup.py  # ensure_table: create the DynamoDB table if missing
 ├── telegram_bot.py  # TelegramClient: collect chats, send to all
 └── main.py          # entry point
 tests/               # pytest
@@ -35,13 +36,13 @@ data/                # games.json, chats.json (json backend only, git-ignored)
 | `DYNAMODB_ENDPOINT_URL`| Optional; custom endpoint, e.g. DynamoDB Local |
 | `DATA_DIR`             | `json` backend only: directory for the JSON files (default `<repo>/data`, independent of the working directory) |
 
-AWS credentials are read the usual way (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in `.env`, `~/.aws`, or an IAM role). The IAM identity needs `dynamodb:GetItem`, `PutItem`, `DeleteItem`, `Query` and `DescribeTable` on the table.
+AWS credentials are read the usual way (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in `.env`, `~/.aws`, or an IAM role). The IAM identity needs `dynamodb:GetItem`, `PutItem`, `DeleteItem`, `Query` and `DescribeTable` (plus `CreateTable` for the first run) on the table.
 
 Put them in a git-ignored `.env` file (see `.env.example`). The script validates the configuration first and exits with status 1 and a clear log message if the token is missing `STORAGE_BACKEND` is invalid, or the storage is unusable (DynamoDB table missing or unreachable, `DATA_DIR` not writable), before contacting Epic or Telegram.
 
 ## DynamoDB table
 
-Create it once (single table, string keys `pk` and `sk`; chats are `CHAT`/`<chat id>`, games `GAME`/`<id>#<promotion start>`):
+The script creates the table on startup if it is missing (`dynamo_setup.py`): single table, string keys `pk` and `sk`, on-demand billing; chats are `CHAT`/`<chat id>`, games `GAME`/`<id>#<promotion start>`. The first run therefore also needs `dynamodb:CreateTable`; once the table exists you can drop that permission. To create it by hand instead:
 
 ```bash
 aws dynamodb create-table --table-name free-games-notify \
@@ -50,7 +51,17 @@ aws dynamodb create-table --table-name free-games-notify \
   --billing-mode PAY_PER_REQUEST
 ```
 
-For local development without AWS use `STORAGE_BACKEND=json`, or DynamoDB Local with `DYNAMODB_ENDPOINT_URL=http://localhost:8000`.
+For local development without AWS use `STORAGE_BACKEND=json`, or the local Docker stack below.
+
+### Local test stack
+
+`docker-compose.local.yml` runs the bot against a DynamoDB Local container (the bot depends on it and creates the table itself). It only needs `TELEGRAM_BOT_API_KEY` in `.env`:
+
+```bash
+docker compose -f docker-compose.local.yml run --rm bot   # one check; builds the image on first use
+docker compose -f docker-compose.local.yml down           # stop DynamoDB, keep the data
+docker compose -f docker-compose.local.yml down -v        # ...and delete the data
+```
 
 ## Running
 
