@@ -7,7 +7,15 @@ from typing import Protocol
 from models import FreeGame
 
 
+class StorageError(Exception):
+    """The storage backend is misconfigured or unreachable."""
+
+
 class Storage(Protocol):
+    def check(self) -> None:
+        """Raise `StorageError` if the backend cannot be used (run before any send)."""
+        ...
+
     def has_game(self, game_id: str, start: datetime) -> bool: ...
     def save_game(self, game: FreeGame) -> None: ...
     def list_chats(self) -> list[int]: ...
@@ -22,6 +30,17 @@ class JsonStorage:
         self.dir = Path(data_dir)
         self.games_file = self.dir / "games.json"
         self.chats_file = self.dir / "chats.json"
+
+    def check(self) -> None:
+        """Raise `StorageError` if the data directory cannot be created or written."""
+        try:
+            self.dir.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            raise StorageError(
+                f"DATA_DIR {str(self.dir)!r} cannot be created: {e}"
+            ) from e
+        if not os.access(self.dir, os.W_OK):
+            raise StorageError(f"DATA_DIR {str(self.dir)!r} is not writable")
 
     def _read(self, path: Path) -> list:
         if not path.exists():
