@@ -242,3 +242,65 @@ def test_make_storage_skips_table_creation_when_disabled(monkeypatch):
 def test_resolve_token_strips_whitespace(monkeypatch):
     monkeypatch.setattr(main_module, "TELEGRAM_BOT_API_KEY", "123:abc\r\n")
     assert main_module.resolve_token() == "123:abc"
+
+
+def test_game_not_saved_if_every_send_fails_then_retried(tmp_path):
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(1)
+    storage.add_chat(2)
+    run_check(storage, make_client(storage, FakeBot(fail_for=[1, 2])), [GAME])
+    assert not storage.has_game(GAME.id, GAME.start)
+    bot = FakeBot()
+    run_check(storage, make_client(storage, bot), [GAME])
+    assert sorted(c for c, _ in bot.sent) == [1, 2]
+    assert storage.has_game(GAME.id, GAME.start)
+
+
+def test_game_saved_if_at_least_one_chat_received_it(tmp_path):
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(1)
+    storage.add_chat(2)
+    run_check(storage, make_client(storage, FakeBot(fail_for=[1])), [GAME])
+    assert storage.has_game(GAME.id, GAME.start)
+
+
+def test_game_saved_when_there_are_no_chats(tmp_path):
+    storage = JsonStorage(tmp_path)
+    run_check(storage, make_client(storage, FakeBot()), [GAME])
+    assert storage.has_game(GAME.id, GAME.start)
+
+
+def test_game_saved_when_only_a_new_chat_got_it(tmp_path):
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(2)
+    bot = FakeBot()
+    run_check(storage, make_client(storage, bot), [GAME], new_chats=[2])
+    assert bot.sent == [(2, format_message(GAME))]
+    assert storage.has_game(GAME.id, GAME.start)
+
+
+def test_game_not_saved_if_new_chat_greeting_fails(tmp_path):
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(2)
+    bot = FakeBot(fail_for=[2])
+    run_check(storage, make_client(storage, bot), [GAME], new_chats=[2])
+    assert not storage.has_game(GAME.id, GAME.start)
+
+
+def test_game_not_saved_if_all_chats_were_unreachable_403(tmp_path):
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(1)
+    bot = FakeBot(fail_for=[1], error=api_error(403))
+    run_check(storage, make_client(storage, bot), [GAME])
+    assert storage.list_chats() == []
+    assert not storage.has_game(GAME.id, GAME.start)
+    run_check(storage, make_client(storage, FakeBot()), [GAME])  # nobody left
+    assert storage.has_game(GAME.id, GAME.start)
+
+
+def test_send_reports_delivery(tmp_path):
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(1)
+    assert make_client(storage, FakeBot()).send(1, "x") is True
+    assert make_client(storage, FakeBot(fail_for=[1])).send(1, "x") is False
+    assert make_client(storage, FakeBot()).send_to_all("x") == 1

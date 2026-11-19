@@ -94,7 +94,7 @@ Verified: Docker image builds; local stack run with the real bot token against D
 ### Pre-deployment checklist (remaining)
 
 1. Write to the bot / add it to the private group and run the local stack again to see a message arrive; then deploy to a test AWS account (see README, "Deploying to AWS") and invoke the Lambda once by hand. Add the new env vars to `.env.example`.
-2. Don't mark a game as announced if every send failed (retry next run); log Epic API errors clearly and tolerate one malformed element.
+2. ~~Don't mark a game as announced if every send failed~~ done (`run_check` saves a game only if some chat received it or there was nobody to tell; otherwise the next run retries). Still open: log Epic API errors clearly and tolerate one malformed element.
 3. Failure alerting for the cron job (e.g. healthchecks.io ping); run every 6 h rather than 24 h because of Telegram's 24 h update retention.
 4. Pin the uv image version in the Dockerfile; consider building the image in CI.
 5. Consider depending on `pyTelegramBotAPI` directly instead of the `telebot` wrapper.

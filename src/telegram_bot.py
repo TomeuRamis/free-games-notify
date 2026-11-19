@@ -59,14 +59,18 @@ class TelegramClient:
                         register(message.chat.id)
         return new_chats
 
-    def send(self, chat_id: int, text: str) -> None:
+    def send(self, chat_id: int, text: str) -> bool:
         """Send `text` to one chat; never raises.
 
         Errors are logged. On HTTP 403 (bot blocked, kicked or chat deleted)
         the chat is unregistered so it is not retried on every run.
+
+        Returns:
+            True if the message was delivered, False otherwise.
         """
         try:
             self.bot.send_message(chat_id, text)
+            return True
         except ApiTelegramException as e:
             if e.error_code == 403:
                 log.warning("Chat %s is unreachable (%s); removing it", chat_id, e)
@@ -75,9 +79,16 @@ class TelegramClient:
                 log.exception("Could not send message to chat %s", chat_id)
         except Exception:
             log.exception("Could not send message to chat %s", chat_id)
+        return False
 
-    def send_to_all(self, text: str, exclude: Sequence[int] = ()) -> None:
-        """Send `text` to every registered chat except those in `exclude`."""
-        for chat_id in self.storage.list_chats():
-            if chat_id not in exclude:
-                self.send(chat_id, text)
+    def send_to_all(self, text: str, exclude: Sequence[int] = ()) -> int:
+        """Send `text` to every registered chat except those in `exclude`.
+
+        Returns:
+            The number of chats that received the message.
+        """
+        return sum(
+            self.send(chat_id, text)
+            for chat_id in self.storage.list_chats()
+            if chat_id not in exclude
+        )

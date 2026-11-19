@@ -37,17 +37,29 @@ def run_check(
     games: list[FreeGame],
     new_chats: Sequence[int] = (),
 ) -> None:
-    """Greet new chats with all current games; announce unseen games to the rest."""
+    """Greet new chats with all current games; announce unseen games to the rest.
+
+    A game is saved as announced only if it reached at least one chat, or there
+    was nobody to tell (a chat registered later is greeted with the current
+    games anyway). If every send failed it is not saved, so the next run retries.
+    """
+    greeted = dict.fromkeys(games, 0)
     for chat_id in new_chats:
         for game in games:
-            client.send(chat_id, format_message(game))
+            greeted[game] += client.send(chat_id, format_message(game))
     for game in games:
         if storage.has_game(game.id, game.start):
             continue
         log.info("New free game: %s", game.title)
+        others = [c for c in storage.list_chats() if c not in new_chats]
         # New chats already got it above.
-        client.send_to_all(format_message(game), exclude=new_chats)
-        storage.save_game(game)
+        delivered = greeted[game] + client.send_to_all(
+            format_message(game), exclude=new_chats
+        )
+        if delivered or not (others or new_chats):
+            storage.save_game(game)
+        else:
+            log.warning("Could not deliver %s to any chat; will retry", game.title)
 
 
 BACKENDS = ("dynamodb", "json")
