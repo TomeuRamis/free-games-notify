@@ -97,6 +97,8 @@ Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-notify && docke
 
 ## Deploying to AWS (free tier)
 
+Full guide (architecture, requirements, every step, costs, risks): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 `infra/` is an AWS CDK (Python) app: a DynamoDB table (provisioned 1 RCU/1 WCU, inside the always-free tier), a Lambda (zip built locally with `uv`, no Docker or ECR) and an EventBridge rule that runs it every 6 hours, with 14-day log retention. The Lambda is not in a VPC (a NAT gateway would cost money) and gets least-privilege IAM; the table is owned by the stack, so `DYNAMODB_CREATE_TABLE=false` there.
 
 Prerequisites: Node.js 22 (for the CDK CLI), `uv`, the AWS CLI and credentials for a test account. `npx aws-cdk@2 synth` (no AWS access needed) builds the bundle and the template and is a good first check before deploying.
