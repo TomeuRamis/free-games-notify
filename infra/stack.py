@@ -100,63 +100,28 @@ class FreeGamesStack(Stack):
         CfnOutput(self, "TableName", value=table.table_name)
 
 
-class GithubDeployStack(Stack):
-    """Lets GitHub Actions deploy the app stack without stored AWS keys (OIDC).
+class DeployUserStack(Stack):
+    """IAM user whose access keys GitHub Actions uses to deploy the app stack.
 
-    Creates the GitHub OIDC identity provider and a role that only workflows of
-    `repo` running on `branch` can assume. The role can do nothing but assume the
-    CDK bootstrap roles, which hold the real deploy permissions.
+    Used because the account's organization blocks creating an OIDC provider
+    (the keyless option). The user has no permissions of its own except
+    assuming the CDK bootstrap roles, which hold the real deploy permissions.
+    Create its access key by hand (CloudFormation would leak the secret) and
+    store it as GitHub secrets; rotate it from time to time:
 
-    Deploy it once by hand (an account can have only one GitHub OIDC provider;
-    if one exists already, import it instead of creating another):
-
-        cdk deploy FreeGamesNotifyGithub -c github_repo=owner/repo
-
-    Args:
-        repo: GitHub repository as `owner/name`.
-        branch: the only branch allowed to deploy.
+        cdk deploy FreeGamesNotifyDeployUser
+        aws iam create-access-key --user-name <UserName output>
     """
 
-    def __init__(
-        self,
-        scope: Construct,
-        construct_id: str,
-        *,
-        repo: str,
-        branch: str = "main",
-        **kwargs,
-    ) -> None:
+    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        provider = iam.CfnOIDCProvider(
-            self,
-            "GithubProvider",
-            url="https://token.actions.githubusercontent.com",
-            client_id_list=["sts.amazonaws.com"],
-        )
-        role = iam.Role(
-            self,
-            "DeployRole",
-            description=f"GitHub Actions deploys of {repo} ({branch})",
-            max_session_duration=Duration.hours(1),
-            assumed_by=iam.FederatedPrincipal(  # pyright: ignore[reportArgumentType]
-                provider.attr_arn,
-                {
-                    "StringEquals": {
-                        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                        "token.actions.githubusercontent.com:sub": (
-                            f"repo:{repo}:ref:refs/heads/{branch}"
-                        ),
-                    }
-                },
-                "sts:AssumeRoleWithWebIdentity",
-            ),
-        )
+        user = iam.User(self, "DeployUser")
         # `cdk deploy` assumes the roles created by `cdk bootstrap`.
-        role.add_to_policy(
+        user.add_to_policy(
             iam.PolicyStatement(
                 actions=["sts:AssumeRole"],
                 resources=[f"arn:aws:iam::{self.account}:role/cdk-*"],
             )
         )
-        CfnOutput(self, "RoleArn", value=role.role_arn)
+        CfnOutput(self, "UserName", value=user.user_name)

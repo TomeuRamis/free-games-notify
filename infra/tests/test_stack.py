@@ -1,7 +1,7 @@
 import aws_cdk as cdk
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk.assertions import Match, Template
-from stack import TOKEN_PARAMETER, FreeGamesStack, GithubDeployStack
+from stack import TOKEN_PARAMETER, DeployUserStack, FreeGamesStack
 
 
 def make_template() -> Template:
@@ -74,40 +74,10 @@ def test_no_create_table_permission():
     assert "ssm:GetParameter" in actions
 
 
-def test_github_role_trusts_only_the_repo_and_branch():
+def test_deploy_user_can_only_assume_cdk_roles():
     app = cdk.App()
-    stack = GithubDeployStack(app, "Gh", repo="me/repo", branch="main")
-    template = Template.from_stack(stack)
-    template.resource_count_is("AWS::IAM::OIDCProvider", 1)
-    template.has_resource_properties(
-        "AWS::IAM::Role",
-        {
-            "AssumeRolePolicyDocument": {
-                "Statement": [
-                    Match.object_like(
-                        {
-                            "Action": "sts:AssumeRoleWithWebIdentity",
-                            "Condition": {
-                                "StringEquals": {
-                                    "token.actions.githubusercontent.com:aud": (
-                                        "sts.amazonaws.com"
-                                    ),
-                                    "token.actions.githubusercontent.com:sub": (
-                                        "repo:me/repo:ref:refs/heads/main"
-                                    ),
-                                }
-                            },
-                        }
-                    )
-                ]
-            }
-        },
-    )
-
-
-def test_github_role_can_only_assume_cdk_roles():
-    app = cdk.App()
-    template = Template.from_stack(GithubDeployStack(app, "Gh", repo="me/repo"))
+    template = Template.from_stack(DeployUserStack(app, "User"))
+    template.resource_count_is("AWS::IAM::User", 1)
     policies = template.find_resources("AWS::IAM::Policy")
     statements = [
         s
@@ -116,3 +86,5 @@ def test_github_role_can_only_assume_cdk_roles():
     ]
     assert [s["Action"] for s in statements] == ["sts:AssumeRole"]
     assert "role/cdk-*" in str(statements[0]["Resource"])
+    # No access key in the template: it would be stored in plain text.
+    template.resource_count_is("AWS::IAM::AccessKey", 0)

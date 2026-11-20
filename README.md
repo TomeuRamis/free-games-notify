@@ -133,11 +133,14 @@ aws budgets create-budget --account-id "$(aws sts get-caller-identity --query Ac
 
 `.github/workflows/deploy.yml` deploys the stack on every push to `main` that touches `src/`, `infra/`, `pyproject.toml` or `uv.lock` (and can be started by hand from the Actions tab). It first runs the CI workflow (lint, format, types, tests) and only deploys if it passes; deployments never run in parallel. Pushes to other branches and pull requests only run CI.
 
-GitHub authenticates to AWS with OIDC, so **no AWS keys are stored**. One-time setup:
+GitHub logs in to AWS with the access keys of a dedicated IAM user (`DeployUserStack`) that can do nothing except assume the CDK bootstrap roles. OIDC (keyless) would be preferable, but it needs `iam:CreateOpenIDConnectProvider`, which some organizations deny with a service control policy (it was blocked in this project's account). If you can use OIDC, prefer it: swap the user for an OIDC provider plus a role trusted only for your repository and the `main` branch, and use `role-to-assume` in `deploy.yml`.
 
-1. Create the role (needs your AWS credentials; an account can have only one GitHub OIDC provider, if you already have one, remove `GithubProvider` from `GithubDeployStack` and use its ARN):
+One-time setup:
+
+1. Create the user and one access key (needs your AWS credentials):
    ```bash
-   cd infra && npx aws-cdk@2 deploy FreeGamesNotifyGithub -c github_repo=<owner>/<repo>
+   cd infra && npx aws-cdk@2 deploy FreeGamesNotifyDeployUser -c deploy_user=true
+   aws iam create-access-key --user-name <UserName output>   # shows the secret once
    ```
-   The role can only be assumed by workflows of that repository running on `main`, and it can do nothing but assume the CDK bootstrap roles.
-2. In the repository settings (Settings > Secrets and variables > Actions) add the secret `AWS_ROLE_ARN` with the `RoleArn` output of that command. Optional repository variable `AWS_REGION` (default `eu-north-1`).
+2. In the repository settings (Settings > Secrets and variables > Actions) add the secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` with the key's values. Optional repository variable `AWS_REGION` (default `eu-north-1`).
+3. Rotate the key from time to time (create a new one, update the secrets, delete the old one with `aws iam delete-access-key`).
