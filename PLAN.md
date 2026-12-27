@@ -19,7 +19,7 @@ A cron-style Python script (run once per day) that:
 - **Language/format:** English only, text only (no images).
 - **Storage:** Access goes through a `Storage` abstraction. **DynamoDB is the default backend** (`DynamoStorage`); `JsonStorage` stays as an option (`STORAGE_BACKEND=json`) for local dev and tests.
 - **Secrets:** `TELEGRAM_BOT_API_KEY` (and any chat IDs) come from environment variables / `.env` only. Never read, edit or commit `.env` or `.venv/`.
-- **Dependencies:** add what is needed, prefer existing libraries over hand-rolled code, avoid extra packages. Expected: `python-dotenv`, `pytest` (dev). Keep `epicstore-api` and `telebot` (a thin PyPI wrapper that pulls in pyTelegramBotAPI, imported as `telebot`). Remove `fastapi`.
+- **Dependencies:** add what is needed, prefer existing libraries over hand-rolled code, avoid extra packages. Expected: `python-dotenv`, `pytest` (dev). Keep `epicstore-api` and `pytelegrambotapi` (imported as `telebot`; the PyPI package called `telebot` is an unrelated add-on, do not use it). Remove `fastapi`.
 - **Old data:** `output/chatid.json` and `output/free.json` were test files. Ignore/delete them; do not migrate.
 - **Testing:** after completing a requirement, write a small test suite for that requirement.
 
@@ -99,7 +99,7 @@ Verified: Docker image builds; local stack run with the real bot token against D
 2. ~~Don't mark a game as announced if every send failed~~ done (`run_check` saves a game only if some chat received it or there was nobody to tell; otherwise the next run retries). Still open: log Epic API errors clearly and tolerate one malformed element.
 3. Failure alerting for the cron job (e.g. healthchecks.io ping); run every 6 h rather than 24 h because of Telegram's 24 h update retention.
 4. Pin the uv image version in the Dockerfile; consider building the image in CI.
-5. Consider depending on `pyTelegramBotAPI` directly instead of the `telebot` wrapper.
+5. ~~Depend on `pyTelegramBotAPI` directly instead of the `telebot` wrapper~~ done (2026-12-27), together with updates of `certifi`, `urllib3`, `requests` and `idna` for known vulnerabilities. The lock stays on `pytelegrambotapi` 4.29.1: newer versions pull in `aiohttp` and its dependencies, which the bot does not use.
 6. Tests for `collect_chats` edge cases beyond the current ones; small send throttle if many chats.
 
 ## Steps
