@@ -185,11 +185,12 @@ aws configure get region                    # expect eu-north-1
 ### 7.2 Store the bot token in SSM (once)
 
 ```bash
-aws ssm put-parameter --name /free-games-notify/telegram-bot-token \
-  --type SecureString --value "$(grep '^TELEGRAM_BOT_API_KEY=' .env | cut -d= -f2- | tr -d '\r')"
+grep '^TELEGRAM_BOT_API_KEY=' .env | cut -d= -f2- | tr -d '\r\n' |
+  aws ssm put-parameter --name /free-games-notify/telegram-bot-token \
+    --type SecureString --value file:///dev/stdin
 ```
 
-`tr -d '\r'` removes a carriage return if your `.env` has Windows line endings. The code also strips whitespace, so a stray one is harmless now.
+The token goes through stdin so it is never a command-line argument (visible in the process list and the shell history). `tr` removes the line ending, including the carriage return of a Windows `.env`. The code also strips whitespace, so a stray one is harmless now.
 
 ### 7.3 Bootstrap CDK (once per account and region)
 
@@ -271,7 +272,7 @@ The deploy user has **one** permission: `sts:AssumeRole` on roles named `cdk-*` 
 | Check the template without AWS | `cd infra && npx aws-cdk@2 synth` |
 | Run the tests | `uv run pytest` (infra tests need Node on the PATH, otherwise they are skipped) |
 | Rotate the deploy key | `aws iam create-access-key`, update the two GitHub secrets, then `aws iam delete-access-key --access-key-id <old>` |
-| Change the token | `aws ssm put-parameter --name /free-games-notify/telegram-bot-token --type SecureString --overwrite --value ...` (takes effect on the next run) |
+| Change the token | The command of section 7.2 plus `--overwrite` (takes effect on the next run) |
 | Remove the app | `cd infra && npx aws-cdk@2 destroy FreeGamesNotify` (deletes the table and its data) |
 
 Local alternatives that need no AWS: `STORAGE_BACKEND=json`, or `docker compose -f docker-compose.local.yml run --rm bot` (DynamoDB Local container). `docker-compose.yml` is the older host-cron variant.
@@ -319,7 +320,7 @@ Caveat: the free-tier rules depend on your account type; newer accounts can be o
 | 9 | **Delivery guarantee is "at least once per run, best effort per chat"** | If some chats fail while others succeed the game is saved and the failed chats miss it; concurrent runs (a manual invoke during a scheduled run) can double-announce | Accepted | Reserved concurrency of 1 on the function; per-chat delivery tracking if it matters |
 | 10 | **A new chat whose greeting fails is still registered**, so it is not greeted again | That chat misses the current games until the next new one | Accepted | Rare; could track "greeted" state per chat |
 | 11 | **Telegram keeps unread updates for 24 h only** | If runs fail for over a day, chats that wrote to the bot meanwhile are never registered | Mitigated by the 6 h schedule | Alarm (#6) so failures are noticed within hours |
-| 12 | **The bot token is readable by the function role and by anyone with SSM decrypt access in the account** | Token theft lets someone control the bot | Accepted | Rotate with BotFather if it leaks; keep account access narrow |
+| 12 | **The bot token is readable by the function role and by anyone with SSM decrypt access in the account** | Token theft lets someone control the bot | Accepted (the token is redacted from Telegram errors, so log readers do not get it) | Rotate with BotFather if it leaks; keep account access narrow |
 | 13 | **Provisioned 1/1 capacity can throttle** under bursts | Slow or failed writes | Very low at this volume | Increase units, or move to on-demand (costs fractions of a cent) |
 | 14 | **The budget alert is not a limit** and is created outside the IaC | You can still be billed beyond $1; the budget is not recreated by a redeploy | Accepted | Check the bill monthly; consider a billing alarm or an SCP/organization-level limit |
 | 15 | **Making the repo public**: git history contains a real Telegram user id (early commits) and there is no `LICENSE` | Personal data exposure; unclear reuse terms | Open (before going public) | Rewrite history or publish a fresh repo; add a license |
