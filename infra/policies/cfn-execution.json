@@ -1,0 +1,72 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StackResources",
+      "Effect": "Allow",
+      "Action": ["dynamodb:*", "lambda:*", "logs:*", "events:*", "sns:*", "cloudwatch:*"],
+      "Resource": [
+        "arn:aws:dynamodb:*:*:table/FreeGamesNotify-*",
+        "arn:aws:lambda:*:*:function:FreeGamesNotify-*",
+        "arn:aws:logs:*:*:log-group:FreeGamesNotify-*",
+        "arn:aws:events:*:*:rule/FreeGamesNotify-*",
+        "arn:aws:sns:*:*:FreeGamesNotify-*",
+        "arn:aws:cloudwatch:*:*:alarm:FreeGamesNotify-*"
+      ]
+    },
+    {
+      "Sid": "ReadOnlyCallsWithoutResource",
+      "Effect": "Allow",
+      "Action": ["logs:DescribeLogGroups", "cloudwatch:DescribeAlarms"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CdkBootstrap",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "ssm:GetParameters"],
+      "Resource": [
+        "arn:aws:s3:::cdk-hnb659fds-assets-*",
+        "arn:aws:ssm:*:*:parameter/cdk-bootstrap/hnb659fds/*"
+      ]
+    },
+    {
+      "Sid": "FunctionRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:DeleteRole",
+        "iam:DeleteRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:TagRole",
+        "iam:UntagRole"
+      ],
+      "Resource": "arn:aws:iam::*:role/FreeGamesNotify-*"
+    },
+    {
+      "Sid": "GrantOnlyInsideTheBoundary",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:AttachRolePolicy",
+        "iam:PutRolePermissionsBoundary"
+      ],
+      "Resource": "arn:aws:iam::*:role/FreeGamesNotify-*",
+      "Condition": {
+        "StringLike": {
+          "iam:PermissionsBoundary": "arn:aws:iam::*:policy/free-games-notify-boundary"
+        }
+      }
+    },
+    {
+      "Sid": "PassFunctionRoleToLambda",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::*:role/FreeGamesNotify-*",
+      "Condition": {"StringEquals": {"iam:PassedToService": "lambda.amazonaws.com"}}
+    }
+  ]
+}

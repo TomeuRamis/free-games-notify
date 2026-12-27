@@ -1,7 +1,10 @@
+import json
+from pathlib import Path
+
 import aws_cdk as cdk
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk.assertions import Match, Template
-from stack import TOKEN_PARAMETER, DeployUserStack, FreeGamesStack
+from stack import BOUNDARY_POLICY, TOKEN_PARAMETER, DeployUserStack, FreeGamesStack
 
 
 def make_template() -> Template:
@@ -85,6 +88,58 @@ def test_deploy_user_can_only_assume_cdk_roles():
         for s in p["Properties"]["PolicyDocument"]["Statement"]
     ]
     assert [s["Action"] for s in statements] == ["sts:AssumeRole"]
-    assert "role/cdk-*" in str(statements[0]["Resource"])
+    resources = str(statements[0]["Resource"])
+    assert "cdk-hnb659fds-deploy-role-" in resources
+    assert "cdk-hnb659fds-file-publishing-role-" in resources
+    assert "*" not in resources
     # No access key in the template: it would be stored in plain text.
     template.resource_count_is("AWS::IAM::AccessKey", 0)
+
+
+POLICIES = Path(__file__).resolve().parent.parent / "policies"
+
+
+def load_policy(name: str) -> dict[str, dict]:
+    """Return the statements of a policy file by `Sid`."""
+    document = json.loads((POLICIES / name).read_text(encoding="utf-8"))
+    return {s["Sid"]: s for s in document["Statement"]}
+
+
+def as_list(value: str | list[str]) -> list[str]:
+    return [value] if isinstance(value, str) else value
+
+
+def test_every_role_has_the_boundary():
+    roles = make_template().find_resources("AWS::IAM::Role")
+    assert roles
+    for role in roles.values():
+        boundary = str(role["Properties"]["PermissionsBoundary"])
+        assert f"policy/{BOUNDARY_POLICY}" in boundary
+
+
+def test_boundary_covers_what_the_function_is_granted():
+    allowed = {
+        action
+        for s in load_policy("lambda-boundary.json").values()
+        for action in as_list(s["Action"])
+    }
+    granted = {
+        action
+        for p in make_template().find_resources("AWS::IAM::Policy").values()
+        for s in p["Properties"]["PolicyDocument"]["Statement"]
+        for action in as_list(s["Action"])
+    }
+    assert granted <= allowed
+
+
+def test_deployments_cannot_escalate_their_permissions():
+    statements = load_policy("cfn-execution.json")
+    granting = {"iam:CreateRole", "iam:PutRolePolicy", "iam:AttachRolePolicy"}
+    for sid, statement in statements.items():
+        actions = as_list(statement["Action"])
+        assert not {"*", "iam:*"} & set(actions)
+        if granting & set(actions):
+            condition = statement["Condition"]["StringLike"]["iam:PermissionsBoundary"]
+            assert condition.endswith(f":policy/{BOUNDARY_POLICY}"), sid
+        if any(a.startswith("iam:") for a in actions):
+            assert statement["Resource"] == "arn:aws:iam::*:role/FreeGamesNotify-*"
