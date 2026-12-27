@@ -137,7 +137,7 @@ Defined in `infra/stack.py` (`FreeGamesStack`), assembled in `infra/app.py`.
 - `RemovalPolicy.DESTROY`: deleting the stack deletes the table and its data (fine for a test project, see risks).
 
 ### Lambda function
-- Python 3.13, x86_64, 256 MB, 60 s timeout, **not in a VPC** (a VPC would need a NAT gateway for internet access, about $32/month).
+- Python 3.13, x86_64, 256 MB, 15 min timeout (a run takes seconds; the margin is for messaging up to 500 chats), **not in a VPC** (a VPC would need a NAT gateway for internet access, about $32/month).
 - Environment: `STORAGE_BACKEND=dynamodb`, `DYNAMODB_TABLE=<table name>`, `DYNAMODB_CREATE_TABLE=false`, `TELEGRAM_BOT_API_KEY_PARAM=/free-games-notify/telegram-bot-token`. `AWS_REGION` is set by Lambda itself.
 - `retry_attempts=0`: a failed run is not retried automatically.
 - Function role (least privilege):
@@ -314,7 +314,7 @@ Caveat: the free-tier rules depend on your account type; newer accounts can be o
 | 4 | **Floating tool versions in CI** (`npx aws-cdk@2`, actions pinned to major tags like `@v4`, `uv@latest` in the Dockerfile) | A malicious or breaking upstream release changes what runs in the pipeline | Open | Pin exact versions (and action commit SHAs); Dependabot for updates |
 | 5 | **`cdk destroy` / stack deletion deletes the table and its data** (`RemovalPolicy.DESTROY`) | Registered chats and announced-games history lost; everyone gets the current games again | Accepted for a test project | Switch to `RETAIN` and enable point-in-time recovery for anything you care about |
 | 6 | **No failure alerting** | If the Lambda starts failing, nobody notices | Open | CloudWatch alarm on Lambda `Errors` (+ email via SNS); or a dead-man's-switch ping |
-| 7 | **The Epic integration is unofficial** (`epicstore-api`, uses cloudscraper) and slow (~20 s) | Epic can change the API or block requests; a slow response could exceed the 60 s timeout | Open | Clear logs when Epic fails, tolerate one malformed entry, raise the timeout, add the alarm from #6 |
+| 7 | **The Epic integration is unofficial** (`epicstore-api`, uses cloudscraper) and slow (~20 s) | Epic can change the API or block requests; a slow response could use up the function timeout | Open | Clear logs when Epic fails, tolerate one malformed entry, add the alarm from #6 |
 | 8 | **Parsing failure kills the whole run** (one malformed entry from Epic) | No announcements until fixed | Open | Skip bad entries and log them |
 | 9 | **Delivery guarantee is "at least once per run, best effort per chat"** | If some chats fail while others succeed the game is saved and the failed chats miss it; concurrent runs (a manual invoke during a scheduled run) can double-announce | Accepted | Reserved concurrency of 1 on the function; per-chat delivery tracking if it matters |
 | 10 | **A new chat whose greeting fails is still registered**, so it is not greeted again | That chat misses the current games until the next new one | Accepted | Rare; could track "greeted" state per chat |
@@ -325,6 +325,7 @@ Caveat: the free-tier rules depend on your account type; newer accounts can be o
 | 15 | **Making the repo public**: git history contains a real Telegram user id (early commits) and there is no `LICENSE` | Personal data exposure; unclear reuse terms | Open (before going public) | Rewrite history or publish a fresh repo; add a license |
 | 16 | **Account-wide side effects of bootstrap**: bucket and roles live on after the app is deleted | Leftover resources | Cosmetic | `CDKToolkit` can be deleted if you stop using CDK in the account/region |
 | 17 | **A stack stuck in `ROLLBACK_COMPLETE`** after a failed first creation | Cannot update it | Handled automatically by `cdk deploy` (deletes and recreates) | |
+| 18 | **The bot is public: anyone can register chats** | Mass registrations could fill the places, delay messages or use up the DynamoDB write capacity | Mitigated: at most 500 chats and 250 groups, private chats are messaged first, known chats cost no writes, updates per run are bounded | If the limit is reached by real users raise `MAX_CHATS` (`src/telegram_bot.py`), keeping games × chats × 0.2 s under the 15 min timeout |
 
 Items 1–3 are the ones that matter most: **protect `main`**, and treat the deploy key as an administrator credential.
 

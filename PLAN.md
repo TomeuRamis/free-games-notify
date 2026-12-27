@@ -100,7 +100,7 @@ Verified: Docker image builds; local stack run with the real bot token against D
 3. Failure alerting for the cron job (e.g. healthchecks.io ping); run every 6 h rather than 24 h because of Telegram's 24 h update retention.
 4. Pin the uv image version in the Dockerfile; consider building the image in CI.
 5. Consider depending on `pyTelegramBotAPI` directly instead of the `telebot` wrapper.
-6. Tests for `collect_chats` edge cases beyond the current ones; small send throttle if many chats.
+6. Tests for `collect_chats` edge cases beyond the current ones. Flood protection is done (2026-12-27): `MAX_CHATS` / `MAX_GROUPS`, private chats first, bounded updates per run, 15 min Lambda timeout.
 
 ## Steps
 

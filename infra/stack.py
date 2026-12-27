@@ -51,7 +51,9 @@ class FreeGamesStack(Stack):
             architecture=lambda_.Architecture.X86_64,
             handler="handler.lambda_handler",
             code=code,
-            timeout=Duration.seconds(60),
+            # Room to message every chat (telegram_bot.MAX_CHATS) at ~0.2 s each, for
+            # a few games. A timeout mid-run would repeat the messages next time.
+            timeout=Duration.minutes(15),
             memory_size=256,
             retry_attempts=0,  # the next scheduled run is the retry
             log_group=logs.LogGroup(
