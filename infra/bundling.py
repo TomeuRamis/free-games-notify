@@ -33,7 +33,7 @@ class UvBundling:
             subprocess.run(
                 [
                     "uv", "export", "--frozen", "--no-dev", "--no-default-groups",
-                    "--no-hashes", "--no-emit-project",
+                    "--no-emit-project",
                     "--output-file", str(requirements),
                 ],
                 cwd=REPO_ROOT,
@@ -42,6 +42,8 @@ class UvBundling:
             subprocess.run(
                 [
                     "uv", "pip", "install", "--requirement", str(requirements),
+                    # Exactly the files in uv.lock, and no package build scripts.
+                    "--require-hashes", "--only-binary", ":all:",
                     "--target", output_dir,
                     "--python-platform", "x86_64-manylinux2014",
                     "--python-version", "3.13",
