@@ -24,11 +24,10 @@ log = logging.getLogger(__name__)
 
 
 def format_message(game: FreeGame) -> str:
+    """Return the announcement text; the old price is left out if unknown."""
     end = game.end.strftime("%Y-%m-%d %H:%M UTC")
-    return (
-        f"{game.title} is FREE on Epic Games Store until {end} "
-        f"(was {game.original_price}). {game.url}"
-    )
+    price = f" (was {game.original_price})" if game.original_price else ""
+    return f"{game.title} is FREE on Epic Games Store until {end}{price}. {game.url}"
 
 
 def run_check(

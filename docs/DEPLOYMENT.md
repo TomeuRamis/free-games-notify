@@ -100,7 +100,7 @@ One table, string keys `pk` (partition) and `sk` (sort):
 | Item | `pk` | `sk` | Other attributes |
 | --- | --- | --- | --- |
 | Registered chat | `CHAT` | the Telegram chat id | none |
-| Announced game | `GAME` | `<epic game id>#<promotion start>` | title, url, price, start, end |
+| Announced game | `GAME` | `<epic game id>#<promotion start>` | namespace, title, url, original price (empty if Epic lists it as 0), start, end |
 
 Registering a chat uses a conditional write (`attribute_not_exists`), so it is atomic.
 
