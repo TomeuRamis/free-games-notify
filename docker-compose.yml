@@ -4,6 +4,8 @@ services:
     # One-shot: run it from the host's cron, e.g.
     #   0 */6 * * * cd /path/to/free-games-notify && docker compose run --rm bot
     restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     env_file: .env
     environment:
       DATA_DIR: /data
