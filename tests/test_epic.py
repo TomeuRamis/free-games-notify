@@ -65,3 +65,61 @@ def test_slug_falls_back_and_strips_home():
         },
     }
     assert parse_free_games([el], now=NOW)[0].url.endswith("/p/some-game")
+
+
+def _holiday_gift(**overrides) -> dict:
+    """A holiday giveaway as Epic lists it: the original price is 0 too."""
+    return {
+        "id": "gift",
+        "namespace": "n",
+        "title": "UNBEATABLE",
+        "offerMappings": [],
+        "productSlug": "unbeatable-e0ea49",
+        "urlSlug": "holidaysale-mysterygame11-2026",
+        "price": {
+            "totalPrice": {
+                "discountPrice": 0,
+                "originalPrice": 0,
+                "fmtPrice": {"originalPrice": "0"},
+            }
+        },
+        "promotions": {
+            "promotionalOffers": [
+                {
+                    "promotionalOffers": [
+                        {
+                            "startDate": "2026-12-26T16:00:00.000Z",
+                            "endDate": "2026-12-27T16:00:00.000Z",
+                            "discountSetting": {"discountPercentage": 0},
+                        }
+                    ]
+                }
+            ],
+            "upcomingPromotionalOffers": [],
+        },
+    } | overrides
+
+
+HOLIDAY = datetime(2026, 12, 27, 10, tzinfo=UTC)
+
+
+def test_holiday_gift_with_zero_original_price_is_returned():
+    [game] = parse_free_games([_holiday_gift()], now=HOLIDAY)
+    assert game.title == "UNBEATABLE"
+    assert game.url == "https://store.epicgames.com/en-US/p/unbeatable-e0ea49"
+    assert game.original_price == ""
+
+
+def test_upcoming_mystery_game_is_ignored():
+    active = _holiday_gift()["promotions"]["promotionalOffers"]
+    upcoming = {"promotionalOffers": [], "upcomingPromotionalOffers": active}
+    assert parse_free_games([_holiday_gift(promotions=upcoming)], now=HOLIDAY) == []
+
+
+def test_always_free_game_without_promotion_is_ignored():
+    assert parse_free_games([_holiday_gift(promotions=None)], now=HOLIDAY) == []
+
+
+def test_placeholder_slug_links_to_free_games_page():
+    [game] = parse_free_games([_holiday_gift(productSlug="[]")], now=HOLIDAY)
+    assert game.url == "https://store.epicgames.com/en-US/free-games"

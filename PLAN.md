@@ -14,7 +14,7 @@ A cron-style Python script (run once per day) that:
 ## Requirements (decided)
 
 - **Runtime:** one-shot script, scheduled externally every 6 or 24 h (host cron running `docker compose run --rm bot`). Not a long-running process. No scheduler library, **no FastAPI** (remove the dependency and `src/main.py`'s placeholder).
-- **What counts as free:** only games with an *active* promotion where `price.totalPrice.discountPrice == 0` (and `originalPrice > 0`). Always-free / free-to-play games and entries without `promotions` are ignored.
+- **What counts as free:** only games with an *active* promotion where `price.totalPrice.discountPrice == 0`. `originalPrice` is not checked, because Epic lists its holiday giveaways ("Mystery Game") with an original price of 0. Always-free / free-to-play games without an active promotion and entries without `promotions` are ignored.
 - **Upcoming promotions:** ignored (not announced, not stored). Announce only when the promotion is live.
 - **Language/format:** English only, text only (no images).
 - **Storage:** Access goes through a `Storage` abstraction. **DynamoDB is the default backend** (`DynamoStorage`); `JsonStorage` stays as an option (`STORAGE_BACKEND=json`) for local dev and tests.
@@ -46,9 +46,9 @@ Run with `uv run free-games-notify` (`[project.scripts]` → `main:main`, flat m
 ## Design
 
 ### `FreeGame` (`models.py`)
-Small dataclass with only the fields we use: `id`, `namespace`, `title`, `url`, `original_price` (formatted string), `start` and `end` (timezone-aware `datetime`). Parse only these from the raw Epic dict (`seller` etc. are not needed). Dates in the API end in `Z`; use `datetime.fromisoformat` after replacing `Z` with `+00:00`.
+Small dataclass with only the fields we use: `id`, `namespace`, `title`, `url`, `original_price` (formatted string, empty if Epic lists it as 0), `start` and `end` (timezone-aware `datetime`). Parse only these from the raw Epic dict (`seller` etc. are not needed). Dates in the API end in `Z`; use `datetime.fromisoformat` after replacing `Z` with `+00:00`.
 
-The store URL uses the `en-US` locale and the page slug (`offerMappings[0].pageSlug`, falling back to `productSlug` / `urlSlug`).
+The store URL uses the `en-US` locale and the page slug (`offerMappings[0].pageSlug`, falling back to `productSlug` / `urlSlug`). Without a usable slug (missing, or the `"[]"` of unrevealed mystery games) it is the free games page.
 
 ### `epic.py`
 `fetch_free_games() -> list[FreeGame]`:
@@ -83,11 +83,13 @@ for game in fetch_free_games():
         storage.save_game(game)
 ```
 Save the game after sending so a crash does not lose the notification. Use `logging` rather than `print`. Message format example:
-`<title> is FREE on Epic Games Store until <end date UTC> (was <price>). <url>`
+`<title> is FREE on Epic Games Store until <end date UTC> (was <price>). <url>` (without the `(was <price>)` part if the original price is 0)
 
 ## Progress
 
 Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`. **Packaging done:** `free-games-notify` console script; `DATA_DIR` default is `<repo>/data`. **CI done:** GitHub Actions (ruff, ruff format, pyright, pytest). **Pre-deployment hardening:** fail fast on invalid config (missing `TELEGRAM_BOT_API_KEY`, uncreatable/unwritable `DATA_DIR`) before any network call; chats answering 403 are unregistered; **DynamoDB storage done:** `DynamoStorage` (single table, `pk`/`sk`, atomic `add_chat` via conditional put) is the default, `JsonStorage` selectable with `STORAGE_BACKEND=json`; `Storage.check()` verifies the backend at startup; the table is created automatically if missing (`dynamo_setup.ensure_table`); `docker-compose.local.yml` runs the bot against DynamoDB Local (verified: DynamoDB healthy, table auto-created and reused on the next run; only the real Telegram call is untested); 45 tests passing (DynamoDB and SSM tested with `moto`). **AWS prep (step 1 of the AWS plan) done in code:** `handler.lambda_handler`, token from SSM (`TELEGRAM_BOT_API_KEY_PARAM`), `DYNAMODB_CREATE_TABLE` flag, `main.run()` shared by CLI and Lambda. Docs de-staled (`.env.example` exists, abandoned `SDK/` references removed).
+
+**Holiday giveaways fix (2026-12-27):** games with an original price of 0 are no longer skipped.
 
 Verified: Docker image builds; local stack run with the real bot token against DynamoDB Local (table auto-created, free game stored); `lambda_handler` run end to end against DynamoDB Local; `cdk synth` with the real CDK CLI (Node 22 + `npx aws-cdk@2`) builds the zip bundle (39 MB unzipped) and a template with table, log group, role, function, schedule rule. Not done / not verified: nothing deployed to AWS yet (no AWS CLI/credentials set up); the SSM token path is only tested with moto; no chat has been registered yet in a real run (nobody wrote to the bot); `.env.example` does not yet list the new variables.
 

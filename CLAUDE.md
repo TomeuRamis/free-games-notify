@@ -28,6 +28,7 @@ Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled
 
 - Env vars: `TELEGRAM_BOT_API_KEY`, `STORAGE_BACKEND` (`dynamodb` default | `json`), `DYNAMODB_TABLE`, `AWS_REGION`, `DYNAMODB_ENDPOINT_URL`, `DYNAMODB_CREATE_TABLE`, `TELEGRAM_BOT_API_KEY_PARAM` (SSM alternative to the token), `DATA_DIR` (json only). Load from `.env`. `DATA_DIR` defaults to `<repo>/data` (absolute, so the cwd doesn't matter); Docker sets it to `/data`.
 - Never read, edit or commit `.env` or `.venv/`.
+- Don't filter on `originalPrice` in `parse_free_games`: Epic lists holiday giveaways ("Mystery Game") with an original price of 0. The active promotion is what excludes always-free games.
 - No import-time side effects; everything runs from `main()` under `if __name__ == "__main__":`.
 - Keep it small and simple; other code depends only on the `Storage` protocol.
 

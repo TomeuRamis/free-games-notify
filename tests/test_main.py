@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import cast
@@ -65,6 +66,13 @@ def message_update(uid, chat_id, text="hello", migrate_to=None):
         message=SimpleNamespace(
             text=text, chat=SimpleNamespace(id=chat_id), migrate_to_chat_id=migrate_to
         ),
+    )
+
+
+def test_format_message_without_original_price():
+    assert format_message(replace(GAME, original_price="")) == (
+        "Game is FREE on Epic Games Store until 2026-01-08 15:00 UTC. "
+        "https://store.epicgames.com/en-US/p/game"
     )
 
 
