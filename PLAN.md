@@ -91,8 +91,6 @@ Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / g
 
 **Holiday giveaways fix (2026-12-27):** games with an original price of 0 are no longer skipped.
 
-**Docker hardening (2026-12-27):** unprivileged user, no capabilities, base images and uv pinned.
-
 Verified: Docker image builds; local stack run with the real bot token against DynamoDB Local (table auto-created, free game stored); `lambda_handler` run end to end against DynamoDB Local; `cdk synth` with the real CDK CLI (Node 22 + `npx aws-cdk@2`) builds the zip bundle (39 MB unzipped) and a template with table, log group, role, function, schedule rule. Not done / not verified: nothing deployed to AWS yet (no AWS CLI/credentials set up); the SSM token path is only tested with moto; no chat has been registered yet in a real run (nobody wrote to the bot); `.env.example` does not yet list the new variables.
 
 ### Pre-deployment checklist (remaining)
@@ -100,7 +98,7 @@ Verified: Docker image builds; local stack run with the real bot token against D
 1. Write to the bot / add it to the private group and run the local stack again to see a message arrive; then deploy to a test AWS account (see README, "Deploying to AWS") and invoke the Lambda once by hand. Add the new env vars to `.env.example`.
 2. ~~Don't mark a game as announced if every send failed~~ done (`run_check` saves a game only if some chat received it or there was nobody to tell; otherwise the next run retries). Still open: log Epic API errors clearly and tolerate one malformed element.
 3. Failure alerting for the cron job (e.g. healthchecks.io ping); run every 6 h rather than 24 h because of Telegram's 24 h update retention.
-4. Consider building the Docker image in CI.
+4. Pin the uv image version in the Dockerfile; consider building the image in CI.
 5. Consider depending on `pyTelegramBotAPI` directly instead of the `telebot` wrapper.
 6. Tests for `collect_chats` edge cases beyond the current ones; small send throttle if many chats.
 
@@ -116,6 +114,7 @@ Verified: Docker image builds; local stack run with the real bot token against D
 ## Open points to confirm with the user before or during implementation
 
 - **Chat IDs vs. env vars:** the user said chat IDs should be private. The plan keeps them in `data/chats.json` (git-ignored, filled automatically). If the user prefers an env var such as `TELEGRAM_CHAT_IDS`, add it as an optional seed in `config.py`.
+- **Docker image:** done (2026-12-27): unprivileged user, no capabilities, base images and uv pinned (first half of checklist item 4).
     - Keep the `data/chats.json` file. 
 - **Update retention:** Telegram keeps unread updates for only 24 hours, so a daily run can miss a group added right after the previous run. Acceptable for now; revisit with a webhook or a longer-running bot if it becomes a problem.
 
