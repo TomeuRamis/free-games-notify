@@ -136,6 +136,7 @@ Decisions from the deployment discussion. Do the steps in order: abstractions fi
 - **Secrets:** move `TELEGRAM_BOT_API_KEY` to SSM Parameter Store (SecureString) or Secrets Manager (optional for the first iteration).
 - **Infrastructure as code:** ~~AWS SAM~~ decided: AWS CDK (Python) in `infra/`.
 - **Packaging:** ~~Lambda container image~~ decided: zip built with `uv` (no ECR cost); `handler.lambda_handler` calls `main.run`.
+- **Failure alerting:** done on AWS (2026-12-27, CloudWatch alarm + SNS topic, subscribe an email by hand); still open for the host cron job (checklist item 3).
 
 ### Steps
 
