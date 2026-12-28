@@ -1,11 +1,15 @@
 from datetime import UTC, datetime
+from functools import partial
 
+import cloudscraper
 from epicstore_api import EpicGamesStoreAPI
 
 from models import FreeGame
 
 STORE_URL = "https://store.epicgames.com/en-US/p/{slug}"
 FREE_GAMES_URL = "https://store.epicgames.com/en-US/free-games"
+# Seconds without an answer before giving up; Epic can be slow.
+TIMEOUT = 40
 
 
 def _parse_date(value: str) -> datetime:
@@ -76,7 +80,15 @@ def parse_free_games(
 
 
 def fetch_free_games() -> list[FreeGame]:
-    """Fetch the current promotions from Epic and return the games free now."""
-    data = EpicGamesStoreAPI().get_free_games()
+    """Fetch the current promotions from Epic and return the games free now.
+
+    Raises:
+        requests.RequestException: Epic is unreachable or does not answer in time.
+    """
+    # The session epicstore-api creates by default, plus the timeout it lacks: a
+    # stalled connection would hang a cron run forever.
+    session = cloudscraper.create_scraper()
+    session.request = partial(session.request, timeout=TIMEOUT)
+    data = EpicGamesStoreAPI(session=session).get_free_games()
     elements = data["data"]["Catalog"]["searchStore"]["elements"]
     return parse_free_games(elements)

@@ -362,6 +362,7 @@ source = { editable = "." }
 default-groups = ["dev", "infra"]
 dependencies = [
     { name = "boto3" },
+    { name = "cloudscraper" },
     { name = "epicstore-api" },
     { name = "python-dotenv" },
     { name = "telebot" },
@@ -382,6 +383,7 @@ infra = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", specifier = ">=1.44.6" },
+    { name = "cloudscraper", specifier = ">=1.2.71" },
     { name = "epicstore-api", specifier = ">=0.2.0" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "telebot", specifier = ">=0.0.5" },
