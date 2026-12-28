@@ -150,7 +150,17 @@ Defined in `infra/stack.py` (`FreeGamesStack`), assembled in `infra/app.py`.
 ### Logs
 A log group with 14-day retention (otherwise logs are kept forever and would eventually cost money).
 
+### Failure alarm
+A CloudWatch alarm on the function's `Errors` metric publishes to an SNS topic when a run fails. To get an email, subscribe once with the `AlarmTopicArn` output, then click the link in the confirmation email:
+
+```bash
+aws sns subscribe --topic-arn <AlarmTopicArn output> --protocol email --notification-endpoint you@example.com
+```
+
+It does not notice runs that never start (e.g. a disabled schedule).
+
 ### What is intentionally *not* in the stack
+- **The alarm's email subscription**: it would put a personal address in the repository.
 - **The bot token parameter**: CloudFormation cannot create SecureString parameters.
 - **The budget**: CloudFormation does not offer the budget resource in `eu-north-1`.
 - **The deploy user's access key**: it would end up in plain text in the template.
@@ -289,6 +299,7 @@ Everything is designed to be free at this scale (a handful of runs per day).
 | CloudWatch Logs | Under the 5 GB free ingestion; 14-day retention |
 | S3 (CDK bootstrap bucket) | Each deploy adds a ~15 MB zip; old versions pile up slowly. Cents per month at most |
 | ECR | Created by bootstrap, left empty |
+| CloudWatch alarm, SNS | One alarm (always-free 10); a few emails (always-free 1,000 per month) |
 | Budgets | The first two budgets are free |
 
 Not used on purpose (they would cost money): VPC/NAT gateway, Secrets Manager ($0.40/secret/month), container images in ECR (free only 12 months), on-demand DynamoDB.
@@ -313,7 +324,7 @@ Caveat: the free-tier rules depend on your account type; newer accounts can be o
 | 3 | **Anyone who can push to `main` deploys to AWS** | Same as above, through the pipeline | Open | Branch protection and required review on `main` |
 | 4 | **Floating tool versions in CI** (`npx aws-cdk@2`, actions pinned to major tags like `@v4`, `uv@latest` in the Dockerfile) | A malicious or breaking upstream release changes what runs in the pipeline | Open | Pin exact versions (and action commit SHAs); Dependabot for updates |
 | 5 | **`cdk destroy` / stack deletion deletes the table and its data** (`RemovalPolicy.DESTROY`) | Registered chats and announced-games history lost; everyone gets the current games again | Accepted for a test project | Switch to `RETAIN` and enable point-in-time recovery for anything you care about |
-| 6 | **No failure alerting** | If the Lambda starts failing, nobody notices | Open | CloudWatch alarm on Lambda `Errors` (+ email via SNS); or a dead-man's-switch ping |
+| 6 | **Failures are only noticed if someone is subscribed** to the alarm topic; runs that never start raise no alarm | The bot stops announcing games unnoticed | Mitigated by the failure alarm (section 5) | Subscribe an email; a dead-man's-switch ping would cover missing runs |
 | 7 | **The Epic integration is unofficial** (`epicstore-api`, uses cloudscraper) and slow (~20 s) | Epic can change the API or block requests; a slow response could exceed the 60 s timeout | Open | Clear logs when Epic fails, tolerate one malformed entry, raise the timeout, add the alarm from #6 |
 | 8 | **Parsing failure kills the whole run** (one malformed entry from Epic) | No announcements until fixed | Open | Skip bad entries and log them |
 | 9 | **Delivery guarantee is "at least once per run, best effort per chat"** | If some chats fail while others succeed the game is saved and the failed chats miss it; concurrent runs (a manual invoke during a scheduled run) can double-announce | Accepted | Reserved concurrency of 1 on the function; per-chat delivery tracking if it matters |
@@ -348,7 +359,7 @@ Useful as a map of this account's constraints.
 - **A real "new game" announcement from the scheduled Lambda has not been observed yet.** Scheduled runs without errors were; the next free game change is expected on a Thursday around 16:00 UTC (next one after 2026-11-19: 2026-11-26), announced at the next run (within 6 hours).
 - The announcement path was verified locally and by unit tests; on AWS the greeting to a newly registered chat was sent on the manual invoke.
 - The pipeline's *first* deploy worked; failure paths (CI failing, deploy failing halfway) have not been exercised.
-- No alarm, no dashboard, no alerting on failures (risk 6).
+- No dashboard, and no alert for runs that never start (risk 6).
 - Epic error handling and malformed-entry tolerance are still to do (risks 7 and 8).
 - No `LICENSE` and the git history still contains a Telegram user id.
 

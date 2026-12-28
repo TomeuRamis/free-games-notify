@@ -66,6 +66,23 @@ def test_logs_have_retention():
     )
 
 
+def test_failed_run_raises_an_alarm():
+    template = make_template()
+    template.has_resource_properties(
+        "AWS::CloudWatch::Alarm",
+        {
+            "Namespace": "AWS/Lambda",
+            "MetricName": "Errors",
+            "Statistic": "Sum",
+            "Threshold": 1,
+            "TreatMissingData": "notBreaching",
+            "AlarmActions": [Match.any_value()],
+        },
+    )
+    # The email is subscribed by hand, never in the repo.
+    template.resource_count_is("AWS::SNS::Subscription", 0)
+
+
 def test_no_create_table_permission():
     template = make_template()
     policies = template.find_resources("AWS::IAM::Policy")
