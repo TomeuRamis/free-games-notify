@@ -91,6 +91,8 @@ Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / g
 
 **Holiday giveaways fix (2026-12-27):** games with an original price of 0 are no longer skipped.
 
+**Token redaction (2026-12-27):** Telegram network errors quoted the request URL, which contains the bot token, in the logs; `TelegramClient._call` now raises a redacted `TelegramError`.
+
 Verified: Docker image builds; local stack run with the real bot token against DynamoDB Local (table auto-created, free game stored); `lambda_handler` run end to end against DynamoDB Local; `cdk synth` with the real CDK CLI (Node 22 + `npx aws-cdk@2`) builds the zip bundle (39 MB unzipped) and a template with table, log group, role, function, schedule rule. Not done / not verified: nothing deployed to AWS yet (no AWS CLI/credentials set up); the SSM token path is only tested with moto; no chat has been registered yet in a real run (nobody wrote to the bot); `.env.example` does not yet list the new variables.
 
 ### Pre-deployment checklist (remaining)

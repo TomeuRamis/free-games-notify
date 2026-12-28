@@ -1,5 +1,6 @@
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import telebot
 from telebot.apihelper import ApiTelegramException
@@ -24,6 +25,10 @@ def is_group(chat_id: int) -> bool:
     return chat_id < 0
 
 
+class TelegramError(Exception):
+    """A Telegram request failed; the message never contains the bot token."""
+
+
 class TelegramClient:
     def __init__(
         self, token: str, storage: Storage, bot: telebot.TeleBot | None = None
@@ -31,6 +36,24 @@ class TelegramClient:
         self.bot = bot or telebot.TeleBot(token)
         self.storage = storage
         self.offset: int | None = None
+        self._token = token
+
+    def _call(self, method: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+        """Call a bot method without letting the token escape in an exception.
+
+        The token is part of every request URL, and network errors quote the URL.
+        """
+        try:
+            return method(*args, **kwargs)
+        except ApiTelegramException:  # Telegram's own answer: no URL in it
+            raise
+        except Exception as e:
+            error = f"{type(e).__name__}: {e}"
+        if self._token:
+            error = error.replace(self._token, "<token>")
+        # Raised outside the `except` block so the original (which has the URL) is
+        # not attached as `__context__` and printed in tracebacks.
+        raise TelegramError(error)
 
     def collect_chats(self) -> list[int]:
         """Register chats from pending updates and return the newly added ones.
@@ -43,6 +66,10 @@ class TelegramClient:
 
         New chats beyond `MAX_CHATS` / `MAX_GROUPS` are ignored (and logged);
         they can write again once there is room.
+
+        Raises:
+            TelegramError: Telegram is unreachable.
+            ApiTelegramException: Telegram rejected the request (e.g. bad token).
         """
         new_chats: list[int] = []
         # Kept in memory so messages from known chats cost no storage writes.
@@ -70,8 +97,10 @@ class TelegramClient:
                 new_chats.remove(chat_id)
 
         for _ in range(MAX_UPDATE_BATCHES):
-            updates = self.bot.get_updates(
-                offset=self.offset, allowed_updates=["message", "my_chat_member"]
+            updates = self._call(
+                self.bot.get_updates,
+                offset=self.offset,
+                allowed_updates=["message", "my_chat_member"],
             )
             if not updates:
                 break
@@ -105,7 +134,7 @@ class TelegramClient:
             True if the message was delivered, False otherwise.
         """
         try:
-            self.bot.send_message(chat_id, text)
+            self._call(self.bot.send_message, chat_id, text)
             return True
         except ApiTelegramException as e:
             if e.error_code == 403:

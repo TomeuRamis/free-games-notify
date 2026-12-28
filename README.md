@@ -105,8 +105,10 @@ Prerequisites: Node.js 22 (for the CDK CLI), `uv`, the AWS CLI and credentials f
 
 ```bash
 uv sync --group infra
-aws ssm put-parameter --name /free-games-notify/telegram-bot-token \
-  --type SecureString --value '<bot token>'     # once; CloudFormation cannot create SecureStrings
+read -rsp 'Bot token: ' TOKEN                    # not echoed, not in the shell history
+printf %s "$TOKEN" | aws ssm put-parameter --name /free-games-notify/telegram-bot-token \
+  --type SecureString --value file:///dev/stdin # once; CloudFormation cannot create SecureStrings
+unset TOKEN
 cd infra
 npx aws-cdk@2 bootstrap                          # once per account/region
 npx aws-cdk@2 deploy

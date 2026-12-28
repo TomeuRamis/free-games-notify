@@ -1,3 +1,4 @@
+import traceback
 from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -5,6 +6,7 @@ from typing import cast
 
 import pytest
 import telebot
+from telebot import apihelper
 from telebot.apihelper import ApiTelegramException
 
 import main as main_module
@@ -14,7 +16,7 @@ from dynamo_storage import DynamoStorage
 from main import check_config, format_message, run_check
 from models import FreeGame
 from storage import JsonStorage
-from telegram_bot import TelegramClient
+from telegram_bot import TelegramClient, TelegramError
 
 GAME = FreeGame(
     id="abc",
@@ -375,3 +377,21 @@ def test_private_chats_are_messaged_before_groups(tmp_path):
     bot = FakeBot()
     make_client(storage, bot).send_to_all("hi")
     assert bot.sent[0] == (5, "hi")
+
+
+def test_token_never_leaks_in_logs_or_tracebacks(tmp_path, monkeypatch, caplog):
+    token = "123456789:not-a-real-token"
+    storage = JsonStorage(tmp_path)
+    # Closed local port: a real `requests` error, which quotes the request URL.
+    monkeypatch.setattr(apihelper, "API_URL", "http://127.0.0.1:9/bot{0}/{1}")
+    client = TelegramClient(token, storage)
+
+    assert client.send(1, "x") is False
+    assert "ConnectionError" in caplog.text
+    assert token not in caplog.text
+
+    with pytest.raises(TelegramError) as exc:
+        client.collect_chats()
+    trace = "".join(traceback.format_exception(exc.value))
+    assert "<token>" in trace
+    assert token not in trace
