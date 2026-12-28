@@ -100,7 +100,7 @@ Verified: Docker image builds; local stack run with the real bot token against D
 3. Failure alerting for the cron job (e.g. healthchecks.io ping); run every 6 h rather than 24 h because of Telegram's 24 h update retention.
 4. Pin the uv image version in the Dockerfile; consider building the image in CI.
 5. Consider depending on `pyTelegramBotAPI` directly instead of the `telebot` wrapper.
-6. Tests for `collect_chats` edge cases beyond the current ones. Flood protection is done (2026-12-27): `MAX_CHATS` / `MAX_GROUPS`, private chats first, bounded updates per run, 15 min Lambda timeout.
+6. Tests for `collect_chats` edge cases beyond the current ones; small send throttle if many chats.
 
 ## Steps
 
@@ -126,6 +126,7 @@ Decisions from the deployment discussion. Do the steps in order: abstractions fi
 ### Decisions
 
 - **Scheduler:** Amazon EventBridge Scheduler (`rate(6 hours)` or `cron(...)`) invoking a Lambda. Free at this scale.
+- **Public bot:** done (2026-12-27): registrations are capped (`MAX_CHATS` / `MAX_GROUPS`), private chats are messaged first, updates read per run are bounded, Lambda timeout 15 min.
 - **Storage: DynamoDB, not SQLite and not JSON in S3.** Lambda's disk is ephemeral, so `JsonStorage` cannot persist there. SQLite on S3 has the same problem (download/upload the whole file, last write wins). JSON in S3 would work for the cron alone, but a public subscribe page introduces concurrent writers, and S3 has no atomic partial update (a read-modify-write race silently drops subscribers). DynamoDB gives per-item writes, conditional writes (`attribute_not_exists`) for dedup and atomic updates, and its always-free tier covers this project. `JsonStorage` stays for local dev and tests.
 - **Channels:** Telegram (existing), email and RSS. A subscriber is `(channel, address, status, unsubscribe token)`, not just a chat id.
     - **Email:** Amazon SES (~$0.10 per 1,000 emails; new accounts start in a sandbox and need a production-access request). Double opt-in and a one-click unsubscribe link are mandatory (spam filters, EU law).
