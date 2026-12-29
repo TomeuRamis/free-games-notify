@@ -162,7 +162,7 @@ The Lambda is a **zip package**, not a container image. There is no ECR reposito
 `infra/bundling.py` builds the zip at synth time with `uv` (no Docker):
 
 1. `uv export --frozen --no-dev --no-default-groups ...` writes the locked **runtime** dependencies (exact versions from `uv.lock`).
-2. `uv pip install --target <dir> --python-platform x86_64-manylinux2014 --python-version 3.13` installs them for **Lambda's platform** (Linux x86_64), even if you build on another OS.
+2. `uv pip install --target <dir> --python-platform x86_64-manylinux2014 --python-version 3.13` installs them for **Lambda's platform** (Linux x86_64), even if you build on another OS. `--require-hashes` checks every file against `uv.lock`, and `--only-binary :all:` refuses packages that would run a build script.
 3. The `src/*.py` modules are copied next to them.
 4. A guard fails the build if the result exceeds Lambda's 250 MB unzipped limit (it is about 39 MB).
 
@@ -253,7 +253,8 @@ Runs on pushes to any branch **except `main`**, on pull requests, and when calle
 ### `deploy.yml` (deploy)
 - **Trigger:** a push to `main` that changes `src/**`, `infra/**`, `pyproject.toml`, `uv.lock` or the workflow itself; or a manual run (*Actions → Deploy → Run workflow*). README-only changes do not deploy.
 - **Job `ci`:** calls `ci.yml` (so `main` is checked exactly once, here).
-- **Job `deploy`** (only if `ci` passed): checkout, uv, Node, `uv sync --locked`, log in with `aws-actions/configure-aws-credentials` using the two secrets, then `npx aws-cdk@2 deploy FreeGamesNotify --require-approval never` from `infra/`.
+- **Job `deploy`** (only if `ci` passed): checkout, uv, Node, `uv sync --locked`, `cdk synth` (builds the zip and the template), log in with `aws-actions/configure-aws-credentials` using the two secrets, then `cdk deploy --app cdk.out`, which uploads what was already built. Dependencies are downloaded before the login, so they never run next to the AWS credentials.
+- **Pinned tools:** actions by commit SHA; the CDK CLI (`CDK` in `deploy.yml`) and uv by exact version. Dependabot (`.github/dependabot.yml`) proposes updates for the actions, the Python packages and the Docker image; bump the CDK CLI and uv by hand.
 - **`concurrency: deploy`, no cancel:** two deployments never run in parallel, and a running one is never interrupted halfway.
 - Permissions of the workflow token: `contents: read` only.
 
@@ -303,7 +304,7 @@ Caveat: the free-tier rules depend on your account type; newer accounts can be o
 - **Least-privilege function role** (specific table, specific parameter, no `CreateTable`, no `Scan`).
 - **Not in a VPC**, no inbound network access: nothing can call the function except EventBridge and IAM-authorized invokers.
 - **Pull requests from forks do not get secrets** (GitHub's default), and `deploy.yml` only runs on pushes to `main`.
-- Dependencies are **locked** (`uv.lock`, `--frozen`) and the zip is built from those exact versions.
+- Dependencies are **locked** (`uv.lock`, `--frozen`) and the zip is built from those exact files (hashes are checked).
 
 ### Risk register
 
@@ -312,7 +313,7 @@ Caveat: the free-tier rules depend on your account type; newer accounts can be o
 | 1 | **Deploy user keys are long-lived** and stored in GitHub | A leak lets someone use them until you delete them | Open | Rotate regularly; delete them if the repo or GitHub account is compromised; use OIDC if the organization policy ever allows it |
 | 2 | **The deploy user is effectively an administrator.** It can assume `cdk-*` roles, and the CloudFormation execution role has AdministratorAccess | Anyone with those keys, or anyone who can change `infra/` on `main` and trigger a deploy, can create/delete anything in the account | Open | Protect `main` (require pull requests, restrict who can push), keep the repo's write access small; consider restricting the bootstrap's execution policy (`--cloudformation-execution-policies`) |
 | 3 | **Anyone who can push to `main` deploys to AWS** | Same as above, through the pipeline | Open | Branch protection and required review on `main` |
-| 4 | **Floating tool versions in CI** (`npx aws-cdk@2`, actions pinned to major tags like `@v4`, `uv@latest` in the Dockerfile) | A malicious or breaking upstream release changes what runs in the pipeline | Open | Pin exact versions (and action commit SHAs); Dependabot for updates |
+| 4 | **Third-party tools in the pipeline** | A malicious upstream release would run in the pipeline | Mitigated: exact versions, action commit SHAs, hash-checked dependencies, no downloads of Python packages after the AWS login | Review Dependabot PRs before merging; bump the CDK CLI and uv by hand |
 | 5 | **`cdk destroy` / stack deletion deletes the table and its data** (`RemovalPolicy.DESTROY`) | Registered chats and announced-games history lost; everyone gets the current games again | Accepted for a test project | Switch to `RETAIN` and enable point-in-time recovery for anything you care about |
 | 6 | **No failure alerting** | If the Lambda starts failing, nobody notices | Open | CloudWatch alarm on Lambda `Errors` (+ email via SNS); or a dead-man's-switch ping |
 | 7 | **The Epic integration is unofficial** (`epicstore-api`, uses cloudscraper) and slow (~20 s) | Epic can change the API or block requests; a slow response could exceed the 60 s timeout | Open | Clear logs when Epic fails, tolerate one malformed entry, raise the timeout, add the alarm from #6 |
