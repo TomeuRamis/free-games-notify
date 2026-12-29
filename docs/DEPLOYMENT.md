@@ -364,10 +364,9 @@ Caveat: the free-tier rules depend on your account type; newer accounts can be o
 | 12 | **The bot token is readable by the function role and by anyone with SSM decrypt access in the account** | Token theft lets someone control the bot | Accepted (the token is redacted from Telegram errors, so log readers do not get it) | Rotate with BotFather if it leaks; keep account access narrow |
 | 13 | **Provisioned 1/1 capacity can throttle** under bursts | Slow or failed writes | Very low at this volume | Increase units, or move to on-demand (costs fractions of a cent) |
 | 14 | **The budget alert is not a limit** and is created outside the IaC | You can still be billed beyond $1; the budget is not recreated by a redeploy | Accepted | Check the bill monthly; consider a billing alarm or an SCP/organization-level limit |
-| 15 | **Making the repo public**: git history contains a real Telegram user id (early commits) and there is no `LICENSE` | Personal data exposure; unclear reuse terms | Open (before going public) | Rewrite history or publish a fresh repo; add a license |
-| 16 | **Account-wide side effects of bootstrap**: bucket and roles live on after the app is deleted | Leftover resources | Cosmetic | `CDKToolkit` can be deleted if you stop using CDK in the account/region |
-| 17 | **A stack stuck in `ROLLBACK_COMPLETE`** after a failed first creation | Cannot update it | Handled automatically by `cdk deploy` (deletes and recreates) | |
-| 18 | **The bot is public: anyone can register chats** | Mass registrations could fill the places, delay messages or use up the DynamoDB write capacity | Mitigated: at most 500 chats and 250 groups, private chats are messaged first, known chats cost no writes, updates per run are bounded | If the limit is reached by real users raise `MAX_CHATS` (`src/telegram_bot.py`), keeping games × chats × 0.2 s under the 15 min timeout |
+| 15 | **Account-wide side effects of bootstrap**: bucket and roles live on after the app is deleted | Leftover resources | Cosmetic | `CDKToolkit` can be deleted if you stop using CDK in the account/region |
+| 16 | **A stack stuck in `ROLLBACK_COMPLETE`** after a failed first creation | Cannot update it | Handled automatically by `cdk deploy` (deletes and recreates) | |
+| 17 | **The bot is public: anyone can register chats** | Mass registrations could fill the places, delay messages or use up the DynamoDB write capacity | Mitigated: at most 500 chats and 250 groups, private chats are messaged first, known chats cost no writes, updates per run are bounded | If the limit is reached by real users raise `MAX_CHATS` (`src/telegram_bot.py`), keeping games × chats × 0.2 s under the 15 min timeout |
 
 Items 1–3 are the ones that matter most: **protect `main`**, and treat the deploy key as an administrator credential.
 
@@ -393,7 +392,6 @@ Useful as a map of this account's constraints.
 - The pipeline's *first* deploy worked; failure paths (CI failing, deploy failing halfway) have not been exercised.
 - No dashboard, and no alert for runs that never start (risk 6).
 - Epic error handling and malformed-entry tolerance are still to do (risks 7 and 8).
-- No `LICENSE` and the git history still contains a Telegram user id.
 
 ## 14. Glossary
 
