@@ -87,7 +87,7 @@ docker compose build
 docker compose run --rm bot   # one run; schedule this with host cron
 ```
 
-Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-notify && docker compose run --rm bot`. Reads `TELEGRAM_BOT_API_KEY` from `.env`; with the default DynamoDB backend add the AWS credentials (and region) to `.env`; with `STORAGE_BACKEND=json` data persists in `./data` (mounted at `/data`).
+Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-notify && docker compose run --rm bot`. Reads `TELEGRAM_BOT_API_KEY` from `.env`; with the default DynamoDB backend add the AWS credentials (and region) to `.env`; with `STORAGE_BACKEND=json` data persists in `./data` (mounted at `/data`). The container runs as uid 1000, which must be able to write there: create it first with `mkdir -p data`, and if an older version left files owned by root (or your uid is not 1000) run `sudo chown -R 1000 data`.
 
 ## Notes
 

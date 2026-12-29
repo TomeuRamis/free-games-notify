@@ -9,7 +9,7 @@
 # override anything in `.env`, so a real AWS config there is never used here.
 services:
   dynamodb:
-    image: amazon/dynamodb-local:latest
+    image: amazon/dynamodb-local:3.3.2
     # Root so the named volume is writable; persistent, shared database file.
     user: root
     command: -jar DynamoDBLocal.jar -sharedDb -dbPath /data
@@ -26,6 +26,8 @@ services:
     build: .
     # One-shot: use `docker compose run`, not `up`.
     restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       dynamodb:
         condition: service_healthy

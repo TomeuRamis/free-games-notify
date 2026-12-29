@@ -117,6 +117,7 @@ Verified: Docker image builds; local stack run with the real bot token against D
 
 - **Chat IDs vs. env vars:** the user said chat IDs should be private. The plan keeps them in `data/chats.json` (git-ignored, filled automatically). If the user prefers an env var such as `TELEGRAM_CHAT_IDS`, add it as an optional seed in `config.py`.
     - Keep the `data/chats.json` file. 
+- **Docker image:** done (2026-12-27): unprivileged user, no capabilities, base images and uv pinned (first half of checklist item 4).
 - **Update retention:** Telegram keeps unread updates for only 24 hours, so a daily run can miss a group added right after the previous run. Acceptable for now; revisit with a webhook or a longer-running bot if it becomes a problem.
 
 ## Roadmap: AWS deployment & more channels
