@@ -5,7 +5,7 @@ A one-shot Python script that checks the Epic Games Store for games that are **f
 ## How it works
 
 1. `epic.py` calls the Epic API ([`epicstore-api`](https://pypi.org/project/epicstore-api/)) and keeps games with an active promotion that sets the price to 0. Upcoming promotions and always-free games are ignored. Holiday giveaways, which Epic lists with an original price of 0, are included (announced without the old price).
-2. `telegram_bot.py` reads pending Telegram updates: **any message** or being added to a (private) group registers the chat in storage; being removed unregisters it. A chat that rejects a message with HTTP 403 (bot blocked or kicked) is unregistered too.
+2. `telegram_bot.py` reads pending Telegram updates: **any message** or being added to a (private) group registers the chat in storage; being removed unregisters it. At most 500 chats are registered, of which 250 groups (`MAX_CHATS`, `MAX_GROUPS`); more are ignored and logged, so strangers cannot flood the bot. A chat that rejects a message with HTTP 403 (bot blocked or kicked) is unregistered too.
 3. A chat registered in this run receives all currently free games.
 4. Games not yet stored (same id + promotion start) are sent to all other chats and saved in storage, but only if at least one chat received them (or no chat is registered); if every send fails the game is retried on the next run.
 

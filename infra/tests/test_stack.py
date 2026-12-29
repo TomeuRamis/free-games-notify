@@ -34,7 +34,7 @@ def test_lambda_config():
         {
             "Runtime": "python3.13",
             "Handler": "handler.lambda_handler",
-            "Timeout": 60,
+            "Timeout": 900,
             "Environment": {
                 "Variables": Match.object_like(
                     {

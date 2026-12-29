@@ -10,6 +10,7 @@ from telebot import apihelper
 from telebot.apihelper import ApiTelegramException
 
 import main as main_module
+import telegram_bot
 from config import ConfigError
 from dynamo_storage import DynamoStorage
 from main import check_config, format_message, run_check
@@ -314,6 +315,68 @@ def test_send_reports_delivery(tmp_path):
     assert make_client(storage, FakeBot()).send(1, "x") is True
     assert make_client(storage, FakeBot(fail_for=[1])).send(1, "x") is False
     assert make_client(storage, FakeBot()).send_to_all("x") == 1
+
+
+def test_chat_limits_keep_room_for_private_chats(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(telegram_bot, "MAX_CHATS", 4)
+    monkeypatch.setattr(telegram_bot, "MAX_GROUPS", 2)
+    groups = [member_update(i, -i, "member") for i in range(1, 6)]
+    people = [message_update(10 + i, i) for i in range(1, 4)]
+    storage = JsonStorage(tmp_path)
+    client = make_client(storage, FakeBot(groups + people))
+    assert client.collect_chats() == [-1, -2, 1, 2]
+    assert storage.list_chats() == [-1, -2, 1, 2]
+    assert "ignored 4 new chat(s)" in caplog.text
+
+
+def test_leaving_frees_a_place(tmp_path, monkeypatch):
+    monkeypatch.setattr(telegram_bot, "MAX_GROUPS", 1)
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(-1)
+    bot = FakeBot([member_update(1, -1, "left"), member_update(2, -2, "member")])
+    assert make_client(storage, bot).collect_chats() == [-2]
+
+
+def test_group_migration_works_when_full(tmp_path, monkeypatch):
+    monkeypatch.setattr(telegram_bot, "MAX_CHATS", 1)
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(-1)
+    bot = FakeBot([message_update(1, -1, migrate_to=-100)])
+    make_client(storage, bot).collect_chats()
+    assert storage.list_chats() == [-100]
+
+
+def test_messages_from_known_chats_do_not_write(tmp_path, monkeypatch):
+    storage = JsonStorage(tmp_path)
+    storage.add_chat(7)
+
+    def boom(chat_id):
+        raise AssertionError("must not write")
+
+    monkeypatch.setattr(storage, "add_chat", boom)
+    make_client(storage, FakeBot([message_update(1, 7)])).collect_chats()
+
+
+def test_update_flood_is_bounded(tmp_path, monkeypatch):
+    monkeypatch.setattr(telegram_bot, "MAX_UPDATE_BATCHES", 3)
+
+    class EndlessBot(FakeBot):
+        def get_updates(self, offset=None, **kwargs):
+            self.offsets.append(offset)
+            return [message_update(len(self.offsets), 7)]
+
+    bot = EndlessBot()
+    assert make_client(JsonStorage(tmp_path), bot).collect_chats() == [7]
+    assert len(bot.offsets) == 3
+
+
+def test_private_chats_are_messaged_before_groups(tmp_path):
+    storage = JsonStorage(tmp_path)
+    for chat_id in (-2, -1, 5):
+        storage.add_chat(chat_id)
+    bot = FakeBot()
+    make_client(storage, bot).send_to_all("hi")
+    assert bot.sent[0] == (5, "hi")
 
 
 def test_token_never_leaks_in_logs_or_tracebacks(tmp_path, monkeypatch, caplog):

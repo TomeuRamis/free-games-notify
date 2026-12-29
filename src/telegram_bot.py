@@ -11,6 +11,19 @@ log = logging.getLogger(__name__)
 
 ACTIVE_STATUSES = {"member", "administrator", "creator"}
 
+# The bot is public, so registrations are bounded: a run must reach every chat within
+# the Lambda timeout (see infra/stack.py). Groups get at most half of the places
+# because one person can create many; a private chat needs its own Telegram account.
+MAX_CHATS = 500
+MAX_GROUPS = MAX_CHATS // 2
+# Updates read per run, in batches of 100, so a flood cannot keep a run busy forever.
+MAX_UPDATE_BATCHES = 50
+
+
+def is_group(chat_id: int) -> bool:
+    """Return whether the id is a group's (negative) and not a private chat's."""
+    return chat_id < 0
+
 
 class TelegramError(Exception):
     """A Telegram request failed; the message never contains the bot token."""
@@ -48,19 +61,42 @@ class TelegramClient:
         Any message registers its chat; `my_chat_member` updates register the
         chat when the bot is added to a group and unregister it when removed.
         Reads all pending updates, then acknowledges them (the final empty
-        call carries the offset), so they are not delivered again.
+        call carries the offset), so they are not delivered again. After
+        `MAX_UPDATE_BATCHES` the rest is left for the next run.
+
+        New chats beyond `MAX_CHATS` / `MAX_GROUPS` are ignored (and logged);
+        they can write again once there is room.
 
         Raises:
             TelegramError: Telegram is unreachable.
             ApiTelegramException: Telegram rejected the request (e.g. bad token).
         """
         new_chats: list[int] = []
+        # Kept in memory so messages from known chats cost no storage writes.
+        known = set(self.storage.list_chats())
+        rejected: set[int] = set()
 
         def register(chat_id: int) -> None:
-            if self.storage.add_chat(chat_id) and chat_id not in new_chats:
+            if chat_id in known:
+                return
+            if len(known) >= MAX_CHATS or (
+                is_group(chat_id) and sum(map(is_group, known)) >= MAX_GROUPS
+            ):
+                rejected.add(chat_id)
+                return
+            known.add(chat_id)
+            if self.storage.add_chat(chat_id):
                 new_chats.append(chat_id)
 
-        while True:
+        def unregister(chat_id: int) -> None:
+            if chat_id not in known:
+                return
+            known.remove(chat_id)
+            self.storage.remove_chat(chat_id)
+            if chat_id in new_chats:
+                new_chats.remove(chat_id)
+
+        for _ in range(MAX_UPDATE_BATCHES):
             updates = self._call(
                 self.bot.get_updates,
                 offset=self.offset,
@@ -75,17 +111,17 @@ class TelegramClient:
                     if change.new_chat_member.status in ACTIVE_STATUSES:
                         register(change.chat.id)
                     else:
-                        self.storage.remove_chat(change.chat.id)
-                        if change.chat.id in new_chats:
-                            new_chats.remove(change.chat.id)
+                        unregister(change.chat.id)
                 message = update.message
                 if message:
                     new_id = getattr(message, "migrate_to_chat_id", None)
                     if new_id:  # group upgraded to supergroup: the chat id changes
-                        self.storage.remove_chat(message.chat.id)
+                        unregister(message.chat.id)
                         register(new_id)
                     else:
                         register(message.chat.id)
+        if rejected:
+            log.warning("Chat limit reached: ignored %d new chat(s)", len(rejected))
         return new_chats
 
     def send(self, chat_id: int, text: str) -> bool:
@@ -113,11 +149,13 @@ class TelegramClient:
     def send_to_all(self, text: str, exclude: Sequence[int] = ()) -> int:
         """Send `text` to every registered chat except those in `exclude`.
 
+        Private chats go first, so many groups cannot delay them.
+
         Returns:
             The number of chats that received the message.
         """
         return sum(
             self.send(chat_id, text)
-            for chat_id in self.storage.list_chats()
+            for chat_id in sorted(self.storage.list_chats(), key=is_group)
             if chat_id not in exclude
         )
