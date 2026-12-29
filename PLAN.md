@@ -41,7 +41,7 @@ data/                # games.json, chats.json  (git-ignored)
 
 Replace the old `request_games.py`, `bot.py` and the 20-field DTO in `src/dto/` once the new modules work. No import-time side effects anywhere; everything runs from `main()`.
 
-Run with `uv run free-games-notify` (`[project.scripts]` → `main:main`, flat modules installed via setuptools `py-modules`; `uv run python src/main.py` also works). `python -m src.main` was rejected: it would require rewriting the flat imports.
+Run with `uv run free-games-telegram` (`[project.scripts]` → `main:main`, flat modules installed via setuptools `py-modules`; `uv run python src/main.py` also works). `python -m src.main` was rejected: it would require rewriting the flat imports.
 
 ## Design
 
@@ -87,7 +87,7 @@ Save the game after sending so a crash does not lose the notification. Use `logg
 
 ## Progress
 
-Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`. **Packaging done:** `free-games-notify` console script; `DATA_DIR` default is `<repo>/data`. **CI done:** GitHub Actions (ruff, ruff format, pyright, pytest). **Pre-deployment hardening:** fail fast on invalid config (missing `TELEGRAM_BOT_API_KEY`, uncreatable/unwritable `DATA_DIR`) before any network call; chats answering 403 are unregistered; **DynamoDB storage done:** `DynamoStorage` (single table, `pk`/`sk`, atomic `add_chat` via conditional put) is the default, `JsonStorage` selectable with `STORAGE_BACKEND=json`; `Storage.check()` verifies the backend at startup; the table is created automatically if missing (`dynamo_setup.ensure_table`); `docker-compose.local.yml` runs the bot against DynamoDB Local (verified: DynamoDB healthy, table auto-created and reused on the next run; only the real Telegram call is untested); 45 tests passing (DynamoDB and SSM tested with `moto`). **AWS prep (step 1 of the AWS plan) done in code:** `handler.lambda_handler`, token from SSM (`TELEGRAM_BOT_API_KEY_PARAM`), `DYNAMODB_CREATE_TABLE` flag, `main.run()` shared by CLI and Lambda. Docs de-staled (`.env.example` exists, abandoned `SDK/` references removed).
+Steps 1–6 done. **v2 done (still one-shot):** chat tracking on any message / group add / removal, chats registered in a run get the current free games, Dockerfile (uv) + docker-compose (run by host cron) + `.dockerignore`. **Packaging done:** `free-games-telegram` console script; `DATA_DIR` default is `<repo>/data`. **CI done:** GitHub Actions (ruff, ruff format, pyright, pytest). **Pre-deployment hardening:** fail fast on invalid config (missing `TELEGRAM_BOT_API_KEY`, uncreatable/unwritable `DATA_DIR`) before any network call; chats answering 403 are unregistered; **DynamoDB storage done:** `DynamoStorage` (single table, `pk`/`sk`, atomic `add_chat` via conditional put) is the default, `JsonStorage` selectable with `STORAGE_BACKEND=json`; `Storage.check()` verifies the backend at startup; the table is created automatically if missing (`dynamo_setup.ensure_table`); `docker-compose.local.yml` runs the bot against DynamoDB Local (verified: DynamoDB healthy, table auto-created and reused on the next run; only the real Telegram call is untested); 45 tests passing (DynamoDB and SSM tested with `moto`). **AWS prep (step 1 of the AWS plan) done in code:** `handler.lambda_handler`, token from SSM (`TELEGRAM_BOT_API_KEY_PARAM`), `DYNAMODB_CREATE_TABLE` flag, `main.run()` shared by CLI and Lambda. Docs de-staled (`.env.example` exists, abandoned `SDK/` references removed).
 
 **Holiday giveaways fix (2026-12-27):** games with an original price of 0 are no longer skipped.
 
@@ -138,6 +138,7 @@ Decisions from the deployment discussion. Do the steps in order: abstractions fi
 - **Cost guardrails:** do **not** put the Lambda in a VPC (a NAT gateway costs ~$32/month); set CloudWatch log retention (~14 days); create an AWS budget alert ($1–5).
 - **Deploy permissions:** restricted with `infra/policies/` (2026-12-27), in place on AWS since 2026-12-29; the policies must be created by hand (docs/DEPLOYMENT.md, 7.8).
 - **Secrets:** move `TELEGRAM_BOT_API_KEY` to SSM Parameter Store (SecureString) or Secrets Manager (optional for the first iteration).
+- **Project name:** renamed from `free-games-notify` to `free-games-telegram` (2026-12-29); AWS resources and the default DynamoDB table keep the old name so the deployment and its data are untouched.
 - **Infrastructure as code:** ~~AWS SAM~~ decided: AWS CDK (Python) in `infra/`.
 - **Packaging:** ~~Lambda container image~~ decided: zip built with `uv` (no ECR cost); `handler.lambda_handler` calls `main.run`.
 - **Failure alerting:** done on AWS (2026-12-27, CloudWatch alarm + SNS topic, subscribe an email by hand); still open for the host cron job (checklist item 3).

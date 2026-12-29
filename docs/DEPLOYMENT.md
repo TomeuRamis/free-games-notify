@@ -1,6 +1,8 @@
 # Deployment guide
 
-How `free-games-notify` runs on AWS, how it was set up, what each piece does, and what can go wrong. Written to be read top to bottom once; use the table of contents to come back to a part.
+How `free-games-telegram` runs on AWS, how it was set up, what each piece does, and what can go wrong. Written to be read top to bottom once; use the table of contents to come back to a part.
+
+The project was formerly called `free-games-notify`. The AWS resources keep that name on purpose (`FreeGamesNotify` stacks, `free-games-notify` SSM path, policies and budget): renaming them would replace the table, losing the registered chats, and break the IAM policies.
 
 1. [Overview](#1-overview)
 2. [Architecture](#2-architecture)
@@ -119,7 +121,7 @@ Registering a chat uses a conditional write (`attribute_not_exists`), so it is a
 
 ### To deploy through GitHub Actions
 
-- A GitHub repository (here `TomeuRamis/free-games-notify`) with the deploy workflow.
+- A GitHub repository (here `TomeuRamis/free-games-telegram`) with the deploy workflow.
 - Repository secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (the deploy user's key).
 - Optional repository variable `AWS_REGION` (default `eu-north-1`).
 

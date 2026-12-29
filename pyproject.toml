@@ -1,5 +1,5 @@
 [project]
-name = "free-games-notify"
+name = "free-games-telegram"
 version = "0.1.0"
 description = "Simple app to notify free games on the Epic Store"
 readme = "README.md"
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-free-games-notify = "main:main"
+free-games-telegram = "main:main"
 
 [build-system]
 requires = ["setuptools>=77"]
