@@ -136,7 +136,7 @@ Decisions from the deployment discussion. Do the steps in order: abstractions fi
     - **RSS:** no per-subscriber data; regenerate `feed.xml` on every run and publish it as a static file in S3 (optionally behind CloudFront).
 - **Public subscribe page (later):** static page on S3/CloudFront + API Gateway (or Lambda Function URL) + Lambda writing to DynamoDB. Add rate limiting / CAPTCHA from the start.
 - **Cost guardrails:** do **not** put the Lambda in a VPC (a NAT gateway costs ~$32/month); set CloudWatch log retention (~14 days); create an AWS budget alert ($1–5).
-- **Deploy permissions:** restricted with `infra/policies/` (2026-12-27); the policies must be created by hand (docs/DEPLOYMENT.md, 7.8).
+- **Deploy permissions:** restricted with `infra/policies/` (2026-12-27), in place on AWS since 2026-12-29; the policies must be created by hand (docs/DEPLOYMENT.md, 7.8).
 - **Secrets:** move `TELEGRAM_BOT_API_KEY` to SSM Parameter Store (SecureString) or Secrets Manager (optional for the first iteration).
 - **Infrastructure as code:** ~~AWS SAM~~ decided: AWS CDK (Python) in `infra/`.
 - **Packaging:** ~~Lambda container image~~ decided: zip built with `uv` (no ECR cost); `handler.lambda_handler` calls `main.run`.
