@@ -116,7 +116,7 @@ class FreeGamesStack(Stack):
         alarm = function.metric_errors(period=Duration.hours(1)).create_alarm(
             self,
             "FailedRun",
-            alarm_description="A free-games-notify run failed: check the Lambda logs",
+            alarm_description="A free-games-notify run failed: see its CloudWatch logs",
             threshold=1,
             evaluation_periods=1,
             comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
