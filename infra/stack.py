@@ -1,4 +1,4 @@
-from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import CfnOutput, Duration, PermissionsBoundary, RemovalPolicy, Stack
 from aws_cdk import aws_cloudwatch as cloudwatch
 from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_dynamodb as dynamodb
@@ -13,6 +13,11 @@ from constructs import Construct
 # SSM SecureString holding the bot token. CloudFormation cannot create
 # SecureStrings, so create it once by hand (see README).
 TOKEN_PARAMETER = "/free-games-notify/telegram-bot-token"
+
+# Managed policy (policies/lambda-boundary.json, created by hand once) that caps what
+# the function role can ever do, whatever a deployment grants it. The restricted
+# deploy permissions (policies/cfn-execution.json) only allow roles that carry it.
+BOUNDARY_POLICY = "free-games-notify-boundary"
 
 
 class FreeGamesStack(Stack):
@@ -30,7 +35,12 @@ class FreeGamesStack(Stack):
         code: lambda_.Code,
         **kwargs,
     ) -> None:
-        super().__init__(scope, construct_id, **kwargs)
+        super().__init__(
+            scope,
+            construct_id,
+            permissions_boundary=PermissionsBoundary.from_name(BOUNDARY_POLICY),
+            **kwargs,
+        )
 
         # Same schema as src/dynamo_setup.py. Provisioned 1/1 stays inside the
         # always-free tier (on-demand does not).
@@ -124,7 +134,9 @@ class DeployUserStack(Stack):
 
     Used because the account's organization blocks creating an OIDC provider
     (the keyless option). The user has no permissions of its own except
-    assuming the CDK bootstrap roles, which hold the real deploy permissions.
+    assuming the two CDK bootstrap roles a deployment needs (deploy and file
+    publishing, in this region only). CloudFormation then acts with the execution
+    role, limited by policies/cfn-execution.json.
     Create its access key by hand (CloudFormation would leak the secret) and
     store it as GitHub secrets; rotate it from time to time:
 
@@ -136,11 +148,15 @@ class DeployUserStack(Stack):
         super().__init__(scope, construct_id, **kwargs)
 
         user = iam.User(self, "DeployUser")
-        # `cdk deploy` assumes the roles created by `cdk bootstrap`.
+        # `cdk deploy` assumes these roles, created by `cdk bootstrap`.
         user.add_to_policy(
             iam.PolicyStatement(
                 actions=["sts:AssumeRole"],
-                resources=[f"arn:aws:iam::{self.account}:role/cdk-*"],
+                resources=[
+                    f"arn:aws:iam::{self.account}:role/"
+                    f"cdk-hnb659fds-{role}-role-{self.account}-{self.region}"
+                    for role in ("deploy", "file-publishing")
+                ],
             )
         )
         CfnOutput(self, "UserName", value=user.user_name)

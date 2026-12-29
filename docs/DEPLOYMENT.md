@@ -209,7 +209,7 @@ cd infra
 npx aws-cdk@2 bootstrap
 ```
 
-This creates the `CDKToolkit` stack: an S3 bucket for uploaded assets (the zip), an ECR repository (unused, no cost while empty) and several IAM roles that `cdk deploy` assumes (deploy role, file-publishing role, lookup role, CloudFormation execution role). The execution role has **AdministratorAccess** by default (see risks).
+This creates the `CDKToolkit` stack: an S3 bucket for uploaded assets (the zip), an ECR repository (unused, no cost while empty) and several IAM roles that `cdk deploy` assumes (deploy role, file-publishing role, lookup role, CloudFormation execution role). The execution role has **AdministratorAccess** by default; section 7.8 restricts it.
 
 ### 7.4 Deploy the app stack
 
@@ -253,6 +253,34 @@ Then, in GitHub: *Settings → Secrets and variables → Actions*, add `AWS_ACCE
 
 OIDC (keyless login from GitHub) was tried first and is blocked in this account (section 12).
 
+### 7.8 Restrict what a deployment can do
+
+Without this step, anyone holding the deploy keys is effectively an administrator. Two policies in `infra/policies/` prevent it:
+
+- `lambda-boundary.json` (permissions boundary): the most the function role can ever do, whatever a deployment grants it. **It must exist before the app stack is deployed**, because the stack refers to it by name.
+- `cfn-execution.json`: replaces AdministratorAccess on the CloudFormation execution role. It only covers resources named `FreeGamesNotify-*`, and only allows roles that carry the boundary.
+
+With administrator credentials, from `infra/`:
+
+```bash
+# 1. Create both policies
+aws iam create-policy --policy-name free-games-notify-boundary \
+  --policy-document file://policies/lambda-boundary.json
+aws iam create-policy --policy-name free-games-notify-cfn-execution \
+  --policy-document file://policies/cfn-execution.json
+
+# 2. Update the deploy user and the app stack
+npx aws-cdk@2 deploy FreeGamesNotifyDeployUser -c deploy_user=true
+npx aws-cdk@2 deploy FreeGamesNotify
+
+# 3. Swap AdministratorAccess for the restricted policy
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+npx aws-cdk@2 bootstrap \
+  --cloudformation-execution-policies "arn:aws:iam::$ACCOUNT:policy/free-games-notify-cfn-execution"
+```
+
+Then run the Deploy workflow by hand to check it. The bootstrap is shared by the whole account and region: do not do step 3 if other CDK apps are deployed there. To undo it, repeat step 3 with `arn:aws:iam::aws:policy/AdministratorAccess`; that is also needed temporarily to change `FreeGamesNotifyDeployUser` later, or to add a kind of resource the policy does not cover (better: extend the policy with `aws iam create-policy-version --set-as-default`).
+
 ## 8. The deployment pipeline (GitHub Actions)
 
 Two workflows in `.github/workflows/`.
@@ -269,7 +297,7 @@ Runs on pushes to any branch **except `main`**, on pull requests, and when calle
 - Permissions of the workflow token: `contents: read` only.
 
 ### What the deploy login can do
-The deploy user has **one** permission: `sts:AssumeRole` on roles named `cdk-*` in the account. `cdk deploy` uses it to assume the bootstrap roles, which do the real work. See the risk section: this is more powerful than it looks.
+The deploy user has **one** permission: `sts:AssumeRole` on the CDK deploy and file-publishing roles of this region. CloudFormation then does the real work with the execution role, which section 7.8 limits to this app's resources. (`cdk` may warn that it cannot assume the lookup role; the deployment does not need it.)
 
 ## 9. Operating it
 
@@ -322,7 +350,7 @@ Caveat: the free-tier rules depend on your account type; newer accounts can be o
 | # | Risk | Impact | Today | Mitigation / what to do |
 | --- | --- | --- | --- | --- |
 | 1 | **Deploy user keys are long-lived** and stored in GitHub | A leak lets someone use them until you delete them | Open | Rotate regularly; delete them if the repo or GitHub account is compromised; use OIDC if the organization policy ever allows it |
-| 2 | **The deploy user is effectively an administrator.** It can assume `cdk-*` roles, and the CloudFormation execution role has AdministratorAccess | Anyone with those keys, or anyone who can change `infra/` on `main` and trigger a deploy, can create/delete anything in the account | Open | Protect `main` (require pull requests, restrict who can push), keep the repo's write access small; consider restricting the bootstrap's execution policy (`--cloudformation-execution-policies`) |
+| 2 | **The deploy keys can change this app** (and, until section 7.8 is done, anything in the account) | Anyone with those keys, or who can push a workflow to any branch, can replace the code, read the bot token or delete the table | Reduced by section 7.8 | Do section 7.8; protect `main` (needs a public repo or a paid GitHub plan), keep the repo's write access small |
 | 3 | **Anyone who can push to `main` deploys to AWS** | Same as above, through the pipeline | Open | Branch protection and required review on `main` |
 | 4 | **Third-party tools in the pipeline** | A malicious upstream release would run in the pipeline | Mitigated: exact versions, action commit SHAs, hash-checked dependencies, no downloads of Python packages after the AWS login | Review Dependabot PRs before merging; bump the CDK CLI and uv by hand |
 | 5 | **`cdk destroy` / stack deletion deletes the table and its data** (`RemovalPolicy.DESTROY`) | Registered chats and announced-games history lost; everyone gets the current games again | Accepted for a test project | Switch to `RETAIN` and enable point-in-time recovery for anything you care about |

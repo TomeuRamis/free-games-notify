@@ -111,6 +111,8 @@ printf %s "$TOKEN" | aws ssm put-parameter --name /free-games-notify/telegram-bo
 unset TOKEN
 cd infra
 npx aws-cdk@2 bootstrap                          # once per account/region
+aws iam create-policy --policy-name free-games-notify-boundary \
+  --policy-document file://policies/lambda-boundary.json      # once; the stack refers to it
 npx aws-cdk@2 deploy
 aws lambda invoke --function-name <FunctionName output> /dev/null   # run once by hand
 npx aws-cdk@2 destroy                            # remove everything (the table is deleted too)
@@ -147,4 +149,5 @@ One-time setup:
    aws iam create-access-key --user-name <UserName output>   # shows the secret once
    ```
 2. In the repository settings (Settings > Secrets and variables > Actions) add the secrets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` with the key's values. Optional repository variable `AWS_REGION` (default `eu-north-1`).
-3. Rotate the key from time to time (create a new one, update the secrets, delete the old one with `aws iam delete-access-key`).
+3. Restrict what deployments can do: [docs/DEPLOYMENT.md, section 7.8](docs/DEPLOYMENT.md#78-restrict-what-a-deployment-can-do). Its boundary policy must exist before the stack is deployed.
+4. Rotate the key from time to time (create a new one, update the secrets, delete the old one with `aws iam delete-access-key`).

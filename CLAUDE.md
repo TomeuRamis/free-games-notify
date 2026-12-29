@@ -16,7 +16,7 @@ Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled
 - `src/storage.py` — `Storage` Protocol, `StorageError` + `JsonStorage` (`data/games.json`, `data/chats.json`)
 - `src/dynamo_storage.py` — `DynamoStorage` (default backend; single table, keys `pk`/`sk`), tested with `moto`
 - `src/dynamo_setup.py` — `ensure_table`: creates the DynamoDB table if missing (called from `make_storage`)
-- `infra/` — AWS CDK (Python) app: `stack.py` (table, Lambda, schedule, failure alarm), `bundling.py` (zip built with `uv`), `app.py`, `DeployUserStack` (IAM user whose keys the deploy workflow uses; OIDC is blocked by the account's SCP); run CDK commands from `infra/`; dependencies in the `infra` uv group; tests in `infra/tests/`
+- `infra/` — AWS CDK (Python) app: `stack.py` (table, Lambda, schedule, failure alarm), `bundling.py` (zip built with `uv`), `app.py`, `DeployUserStack` (IAM user whose keys the deploy workflow uses; OIDC is blocked by the account's SCP); `policies/` (permissions boundary and restricted CloudFormation policy, created by hand: a new kind of AWS resource must be added there too); run CDK commands from `infra/`; dependencies in the `infra` uv group; tests in `infra/tests/`
 - `docs/DEPLOYMENT.md` — full deployment guide (architecture, setup steps, pipeline, costs, risk register); keep it in sync with `infra/` and the workflows
 - `docker-compose.local.yml` — local stack: bot + DynamoDB Local
 - `src/telegram_bot.py` — `TelegramClient`
