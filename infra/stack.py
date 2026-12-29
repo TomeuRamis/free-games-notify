@@ -1,10 +1,13 @@
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack
+from aws_cdk import aws_cloudwatch as cloudwatch
+from aws_cdk import aws_cloudwatch_actions as cw_actions
 from aws_cdk import aws_dynamodb as dynamodb
 from aws_cdk import aws_events as events
 from aws_cdk import aws_events_targets as targets
 from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
+from aws_cdk import aws_sns as sns
 from constructs import Construct
 
 # SSM SecureString holding the bot token. CloudFormation cannot create
@@ -98,8 +101,22 @@ class FreeGamesStack(Stack):
             targets=[targets.LambdaFunction(function)],  # pyright: ignore[reportArgumentType]
         )
 
+        # Subscribe by hand (see docs/DEPLOYMENT.md): the address stays out of the repo.
+        alarm_topic = sns.Topic(self, "AlarmTopic")
+        alarm = function.metric_errors(period=Duration.hours(1)).create_alarm(
+            self,
+            "FailedRun",
+            alarm_description="A free-games-notify run failed: check the Lambda logs",
+            threshold=1,
+            evaluation_periods=1,
+            comparison_operator=cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            treat_missing_data=cloudwatch.TreatMissingData.NOT_BREACHING,
+        )
+        alarm.add_alarm_action(cw_actions.SnsAction(alarm_topic))  # pyright: ignore[reportArgumentType]
+
         CfnOutput(self, "FunctionName", value=function.function_name)
         CfnOutput(self, "TableName", value=table.table_name)
+        CfnOutput(self, "AlarmTopicArn", value=alarm_topic.topic_arn)
 
 
 class DeployUserStack(Stack):
