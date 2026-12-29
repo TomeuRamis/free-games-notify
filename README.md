@@ -1,4 +1,4 @@
-# free-games-notify
+# free-games-telegram
 
 A one-shot Python script that checks the Epic Games Store for games that are **free right now** (active temporary promotion with price 0) and announces each new one to every Telegram chat the bot is in. Any chat that writes to the bot (or any group the bot is added to) is registered and receives the currently free games on the next run. Schedule it externally (cron / Task Scheduler) every 6 or 24 hours.
 
@@ -69,14 +69,14 @@ docker compose -f docker-compose.local.yml down -v        # ...and delete the da
 ## Running
 
 ```bash
-uv sync                           # also installs the `free-games-notify` command (editable)
-uv run free-games-notify          # run the check (from the repo)
+uv sync                           # also installs the `free-games-telegram` command (editable)
+uv run free-games-telegram        # run the check (from the repo)
 uv run pytest                     # tests
 ```
 
 `uv run python src/main.py` also works. From another directory use
-`uv run --project /path/to/free-games-notify free-games-notify`, call
-`/path/to/free-games-notify/.venv/Scripts/free-games-notify` (`.venv/bin/` on Linux/macOS) directly, or run
+`uv run --project /path/to/free-games-telegram free-games-telegram`, call
+`/path/to/free-games-telegram/.venv/Scripts/free-games-telegram` (`.venv/bin/` on Linux/macOS) directly, or run
 `uv tool install --editable .` once to get a global command. Keep the install editable: `.env` and the default
 `data/` are located relative to the repo.
 
@@ -87,7 +87,7 @@ docker compose build
 docker compose run --rm bot   # one run; schedule this with host cron
 ```
 
-Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-notify && docker compose run --rm bot`. Reads `TELEGRAM_BOT_API_KEY` from `.env`; with the default DynamoDB backend add the AWS credentials (and region) to `.env`; with `STORAGE_BACKEND=json` data persists in `./data` (mounted at `/data`). The container runs as uid 1000, which must be able to write there: create it first with `mkdir -p data`, and if an older version left files owned by root (or your uid is not 1000) run `sudo chown -R 1000 data`.
+Example crontab (every 6 h): `0 */6 * * * cd /path/to/free-games-telegram && docker compose run --rm bot`. Reads `TELEGRAM_BOT_API_KEY` from `.env`; with the default DynamoDB backend add the AWS credentials (and region) to `.env`; with `STORAGE_BACKEND=json` data persists in `./data` (mounted at `/data`). The container runs as uid 1000, which must be able to write there: create it first with `mkdir -p data`, and if an older version left files owned by root (or your uid is not 1000) run `sudo chown -R 1000 data`.
 
 ## Notes
 

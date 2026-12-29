@@ -5,7 +5,7 @@ Small Python 3.13 project (managed with `uv`): a one-shot script (cron-scheduled
 ## Commands
 
 - Install: `uv sync`
-- Run: `uv run free-games-notify` (console script `main:main`; `uv run python src/main.py` also works). Imports are flat, e.g. `from storage import ...`; new modules under `src/` must be added to `py-modules` in `pyproject.toml`.
+- Run: `uv run free-games-telegram` (console script `main:main`; `uv run python src/main.py` also works). Imports are flat, e.g. `from storage import ...`; new modules under `src/` must be added to `py-modules` in `pyproject.toml`.
 - Tests: `uv run pytest` (`pythonpath = src` is set in `pyproject.toml`)
 
 ## Layout

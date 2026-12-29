@@ -500,7 +500,7 @@ wheels = [
 ]
 
 [[package]]
-name = "free-games-notify"
+name = "free-games-telegram"
 version = "0.1.0"
 source = { editable = "." }
 default-groups = ["dev", "infra"]
