@@ -292,6 +292,7 @@ Runs on pushes to any branch **except `main`**, on pull requests, and when calle
 - **Trigger:** a push to `main` that changes `src/**`, `infra/**`, `pyproject.toml`, `uv.lock` or the workflow itself; or a manual run (*Actions → Deploy → Run workflow*). README-only changes do not deploy.
 - **Job `ci`:** calls `ci.yml` (so `main` is checked exactly once, here).
 - **Job `deploy`** (only if `ci` passed): checkout, uv, Node, `uv sync --locked`, `cdk synth` (builds the zip and the template), log in with `aws-actions/configure-aws-credentials` using the two secrets, then `cdk deploy --app cdk.out`, which uploads what was already built. Dependencies are downloaded before the login, so they never run next to the AWS credentials.
+- **Account ID masked:** `mask-aws-account-id: true` hides the AWS account ID in the logs (it is part of the `AlarmTopicArn` output), because the logs of a public repository are public.
 - **Pinned tools:** actions by commit SHA; the CDK CLI (`CDK` in `deploy.yml`) and uv by exact version. Dependabot (`.github/dependabot.yml`) proposes updates for the actions, the Python packages and the Docker image; bump the CDK CLI and uv by hand.
 - **`concurrency: deploy`, no cancel:** two deployments never run in parallel, and a running one is never interrupted halfway.
 - Permissions of the workflow token: `contents: read` only.
