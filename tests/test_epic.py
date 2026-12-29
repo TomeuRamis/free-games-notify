@@ -1,7 +1,12 @@
 import json
+import socket
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+import requests
+
+import epic
 from epic import parse_free_games
 
 ELEMENTS = json.loads(
@@ -123,3 +128,20 @@ def test_always_free_game_without_promotion_is_ignored():
 def test_placeholder_slug_links_to_free_games_page():
     [game] = parse_free_games([_holiday_gift(productSlug="[]")], now=HOLIDAY)
     assert game.url == "https://store.epicgames.com/en-US/free-games"
+
+
+def test_fetch_gives_up_when_epic_does_not_answer(monkeypatch):
+    with socket.create_server(("127.0.0.1", 0)) as server:  # accepts, never answers
+        port = server.getsockname()[1]
+        monkeypatch.setattr(epic, "TIMEOUT", 0.2)
+
+        class StalledApi:
+            def __init__(self, session):
+                self.session = session
+
+            def get_free_games(self):
+                return self.session.get(f"http://127.0.0.1:{port}/")
+
+        monkeypatch.setattr(epic, "EpicGamesStoreAPI", StalledApi)
+        with pytest.raises(requests.Timeout):
+            epic.fetch_free_games()
